@@ -556,7 +556,7 @@ DESC = __import__("idspace_layout").TABLE                   # i descrittori che 
 def text(u, i, v):
     buf = 0x4FE0_3000
     u.uc.mem_write(buf, bytes(32))
-    u.call(u.sym["sm_invoke"], [OBJS + 84 * i + 20, v, buf])
+    u.call(u.sym["cm_invoke"], [OBJS + 84 * i + 20, v, buf])   # custom-machines -> sm_invoke
     return bytes(u.uc.mem_read(buf, 16)).split(b"\0")[0].decode()
 
 
@@ -571,9 +571,9 @@ def test_page_names_and_values(ui):
     lix = [struct.unpack(">I", ui.uc.mem_read(DESC + 52 * i + 4, 4))[0] for i in ids]
     assert lix == list(range(0x12, 0x1A))                        # A..H = indici 0x12..0x19 (il tipo in 0x1A, dal menu)
     assert [short(ui, i) for i in ids[:4]] + [short(ui, ids[7])] == ["TUNE", "PLAY", "BR", "SAMP", "LEV"]
-    for i in ids[1:]:                                            # TUNE tiene formattatore e grafica dell'OS
+    for i in ids:                                                # custom-machines: TUNE ripiega sui prototipi dell'OS
         f = struct.unpack(">8I", ui.uc.mem_read(OBJS + 84 * i + 20, 32))
-        assert f[2:4] == (ui.sym["sm_mgr"], ui.sym["sm_invoke"]) and f[6:] == (ui.sym["sm_mgr"], ui.sym["sm_gfx"])
+        assert f[2:4] == (ui.sym["cm_mgr"], ui.sym["cm_invoke"]) and f[6:] == (ui.sym["cm_mgr"], ui.sym["cm_gfx"])
     assert [text(ui, ids[1], v << 8) for v in range(4)] == ["REV", "REV.L", "FWD.L", "FWD"]
     assert text(ui, ids[3], 0) == "--" and text(ui, ids[3], 0x3F00) == "--"   # SAMP: nessun sample nella lista
     assert text(ui, ids[7], 100 << 8) == "100"                   # LEV
@@ -593,21 +593,21 @@ def test_page_names_and_values(ui):
 
 
 def test_tempo_to_shared_ram(ui):
-    ui.call(ui.sym["sm_block"], [0])
+    ui.call(ui.sym["cm_block"], [0])
     tempo = struct.unpack(">I", ui.uc.mem_read(0x402D_7360, 4))[0]
     assert tempo == 120 * 120                                    # progetto nuovo: 120 BPM
     assert struct.unpack(">I", ui.uc.mem_read(0x1000_07F0, 4))[0] == tempo
 
 
 def test_main_cpu_cost_per_block(ui):
-    """sm_block a ogni blocco: il tempo nella RAM condivisa, poi la chiamata originale."""
+    """cm_block (custom-machines) a ogni blocco: sm_block (il tempo nella RAM condivisa), poi la chiamata originale."""
     import budget
     from unicorn import UC_HOOK_CODE
     n = [0]
     h = ui.uc.hook_add(UC_HOOK_CODE, lambda *a: n.__setitem__(0, n[0] + 1))
     ui.call(0x4009_5608, [0])
     orig, n[0] = n[0], 0
-    ui.call(ui.sym["sm_block"], [0])
+    ui.call(ui.sym["cm_block"], [0])
     ui.uc.hook_del(h)
     assert n[0] - orig <= budget.AUDIO_CPU["sampler"], n[0] - orig
 
@@ -653,7 +653,7 @@ def test_syn_pages():
     ui.put(0x444E_2334, ">I", 0x4FE0_4000)                         # ViewController finto: flag a +96
     ui.uc.mem_write(0x4FE0_4000 + 96, b"\0")
     ui.put(0x1000_05B6, ">H", 50)
-    ui.call(ui.sym["sm_block"], [0])
+    ui.call(ui.sym["cm_block"], [0])
     assert ui.uc.mem_read(0x4FE0_4000 + 96, 1) == b"\x01"
 
 
@@ -671,10 +671,10 @@ def test_machine_menu():
     u.call(0x4002_64B6, [0])                                      # traccia 1, digitale
     ids = [u.long(a) for a in range(u.long(out), u.long(out + 4), 4)]
     assert 44 not in ids and ids[ids.index(45):ids.index(45) + 4] == [45, 46, 47, 48]
-    name = lambda i: bytes(u.uc.mem_read(u.call(u.sym["sm_menu_name"], [i]), 12)).split(b"\0")[0]   # noqa: E731
+    name = lambda i: bytes(u.uc.mem_read(u.call(u.sym["cm_menu_name"], [i]), 12)).split(b"\0")[0]   # noqa: E731
     assert [name(i) for i in (45, 46, 47, 48)] == [b"ONESHOT", b"WERP", b"REPITCH", b"SLICE"]
     assert name(0) == b"BD MODERN"
-    assert u.long(0x4002_F3E8) == u.sym["sm_menu_name"]           # anche il nome mostrato dopo YES (0x4002F346)
+    assert u.long(0x4002_F3E8) == u.sym["cm_menu_name"]           # anche il nome mostrato dopo YES (0x4002F346)
     assert [u.call(0x4002_EEB4, [i]) for i in (44, 45, 48, 0, 99)] == [11, 11, 11, 1, 0]
     out8 = 0x4FE0_3100
     u.uc.mem_write(out8, bytes(12))
@@ -702,20 +702,20 @@ def test_machine_menu():
     u.put(seq, ">h", 2 << 8)                                       # la traccia attiva e' REPITCH
     u.uc.reg_write(UC_M68K_REG_A2, out)
     u.put(out + 460, ">I", 44)
-    assert u.call(u.sym["sm_menu_cursor"]) == 47
+    assert u.call(u.sym["cm_menu_cursor"]) == 47
     u.put(out + 460, ">I", 3)
-    assert u.call(u.sym["sm_menu_cursor"]) == 3
+    assert u.call(u.sym["cm_menu_cursor"]) == 3
     # 0x4002F2AE riporta il menu sulla machine del suono, e confronta con quella d'apertura (+436): valori del menu,
     # o il menu chiede "Confirm? Y/N" scorrendo le voci del sampler
     from unicorn.m68k_const import UC_M68K_REG_A6, UC_M68K_REG_D1, UC_M68K_REG_D2
     u.put(out + 12, ">I", 44)
     u.uc.reg_write(UC_M68K_REG_A6, out)
     u.uc.reg_write(UC_M68K_REG_D1, 49)
-    assert u.call(u.sym["sm_menu_set"]) == 47
+    assert u.call(u.sym["cm_menu_set"]) == 47
     assert u.uc.reg_read(UC_M68K_REG_D2) == 47 and u.uc.reg_read(UC_M68K_REG_D1) == 49
     u.put(out + 12, ">I", 0x1234)
     u.uc.reg_write(UC_M68K_REG_D2, 44)
-    u.call(u.sym["sm_menu_opened"])
+    u.call(u.sym["cm_menu_opened"])
     assert u.long(out + 436) == 47 and u.long(out + 432) == 0x1234
     # i valori vivi della traccia seguono subito; la stessa machine di nuovo tiene i suoi valori
     assert u.call(0x4002_5594, [snd, 48, trk, 0]) & 0xFF

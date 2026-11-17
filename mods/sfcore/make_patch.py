@@ -61,7 +61,7 @@ SITES = [
     (0x400A_4C46, "7119e1883140003e", "jmp", "core_native_type", NATIVE, "TYPE"),
     (0x400A_4D0E, "712b0da07225b280", "jmp", "core_native_src_type", NATIVE, "TYPE (sorgente)"),
     (0x4001_3304, "4e56ffd848d704fc", "jmp", "core_native_sound_set", SOUND_SET, "SOUND_ALLOWED e parametri del provider"),
-    (0x4002_559C, "246f002c242f0030", "jmp", "core_native_machine_select", NATIVE, "MACHINE_ALLOWED (dopo sampler)"),
+    (0x4002_559C, "246f002c242f0030", "jmp", "core_native_machine_select", NATIVE, "MACHINE_ALLOWED (dopo custom-machines)"),
     (0x4009_7B74, "4fefffc448d77cfc", "jmp", "core_native_modulation", NATIVE, "MODULATION"),
     (0x4011_942A, "4fefffc048d77cfc", "jmp", "core_native_lfo", LFO, "LFO"),
     (0x400A_42B6, "202a00247201", "jmp", "core_native_note_accept", NATIVE, "NOTE_ACCEPT"),

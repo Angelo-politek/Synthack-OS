@@ -1,0 +1,341 @@
+{
+  "name": "custom-machines",
+  "os": "1.42",
+  "requires": [
+    "modarea",
+    "modarea7",
+    "syn-pages",
+    "xparams"
+  ],
+  "description": "Machine aggiunte al menu come tipi della machine 44 (SAMPLER e la sezione CUSTOM): menu, testi e grafiche dei descrittori 497..504, pagine SYN e motore 11 passano al cliente del tipo.",
+  "generated_by": "mods/custom-machines/make_patch.py",
+  "symbols": {
+    "cm_block": "0x44512d00",
+    "cm_boot": "0x44512cb0",
+    "cm_category": "0x44512dd8",
+    "cm_current_machine": "0x44512e1a",
+    "cm_draw": "0x445129f8",
+    "cm_gfx": "0x44512c02",
+    "cm_gfx_proto": "0x44512f6c",
+    "cm_invoke": "0x44512b0c",
+    "cm_menu_allowed": "0x44512d36",
+    "cm_menu_cursor": "0x445128e0",
+    "cm_menu_cursor_value": "0x44512e2e",
+    "cm_menu_name": "0x44512d9c",
+    "cm_menu_opened": "0x44512902",
+    "cm_menu_set": "0x445128ee",
+    "cm_mgr": "0x44512990",
+    "cm_orig_set_machine": "0x44512918",
+    "cm_proto": "0x44512f7c",
+    "cm_record": "0x44512a60",
+    "cm_set_machine": "0x44512e32",
+    "cm_title": "0x44512a3c",
+    "cm_prep": "0x47020450",
+    "cm_render": "0x47020506"
+  },
+  "patches": [
+    {
+      "section": 3,
+      "addr": "0X40377010",
+      "len": 1772,
+      "append": true,
+      "hex": "2f2a01cc4eb944512e2e588f4e752f012f2e000c4eb944512e2e588f221f24004e752f024eb944512e2e588f254001b4256e000c01b04e754fefffd848d77c7c4ef94002559c227c445128d020514a88670c202f00049090b0a80004650c5889b3fc445128e066e491c820084e752f02242f000842a74ebaffce588f4a8867082f420008241f60be241f42804e752079444e23f44a88660470ff4e75486800304eb94001ff74588f7207b28064ec60e842804e754feffff448d70c044ebaffd04a806d5072474c010800d0802040d1fc80002200341075c2e08a2f0247faff904e93588f24484a88660e42a74e93588f24484a8867104282206a00144a8867062f024e90588f204a200a4cd70c044fef000c4e75428260c24feffff448d7001c242f0010262f0014282f00184ebaff864a88671e206800284a8867162f4400182f4300142f4200104cd7001c4fef000c4ed04cd7001c4fef000c4e754ebaff564a886714206800244a8867102f2f00082f2f00084e90508f20084e7591c860f84feffff448d7001c242f0010282f0014262f00184ebaff1e4a886776202800102239444ebcf00c81000001f1660623c0444ebcf42239444ebd040c81000001f1660623c0444ebd082239444ebd180c81000001f1660623c0444ebd1c2239444ebd2c0c81000001f1660623c0444ebd304a886722206800204a88671a2f4300182f4400142f4200104cd7001c4fef000c4ed07001608a2f4300142f4200104cd7001c4fef000c4ef940044c544feffff048d7041c242f0014262f0018246f001c4ebafe724a88664c20020680be4552b4240078544c4420014c4420024a8167567008428141f944512fac518022701c0042124a8067362069000c4a88672e2f4a001c2f4300184cd7041c2f4900144fef00104ed0206800184a8867ac2f0a2f032f024e904fef000c4a80679c4cd7041c4fef00104e750c800000029f62062202200260a07008609c2f0a702c2f02242f000cb082663c42a745fafd944e92588f4a88672e4ebafda84a806d2e72474c010800d0802040d1fc80002200341075c2e08a2f024e92588f4a88671206820000002d2002241f245f4e75428260e4742d60f04fefffe848d700fc242f001c262f0020282f00242a2f00282c2f002c4ebafd744a88665220020680be4552a424007e544c4720014c4720024a8167607008428141f944512f8c518022701c004a8067422069000c4a88673a2f46002c2f4500282f4400242f4300202f49001c4cd700fc4fef00184ed02068001c4a8867a62f062f052f042f032f024e904fef00144a8067924cd700fc4fef00184e750c800000029f620622022002609670086092207c444ebcf020104a80662c700121400004203c44512a6021400008203c44512a3c2140000c203c445129f82140001020bc000001f14e7520100c80000001f167ca41e80014b1fc444ebd4066b860e62f0a247c445128d02f02242f000c20524a88670a206800304a8867024e90588ab5fc445128e066e62f42000c241f245f4ef9400956082f03722c2f02202f000c242f0010b280662042a74ebafc02588f4a886640762c2f4200102f43000c241f261f4ef9400a64f2220076070681ffffffd3b68165182f014ebafbd4588f4a8867122f420010702c2f40000c60d02f42001060f4241f4280261f4e752f027207202f000824000682ffffffd3b282650e2f024ebafb9a588f4a88660e702c2f400008241f4ef9400a670494902068000820302c00241f4e75206f0004720720080680ffffffd3b280651a2f004ebafb60588f4a8867082028000c4a806616307c002c6006702cb088650c227c4024d8dd71b098004e75428060fa2f2f00044eb9400249ce588f2f4000046000fd7c6000fd784fefffd4700748d77cfc2a2f00342405266f00300682ffffffd3262f0038282f003cb082641e2f44003c2f4300382f4500342f4b00304cd77cfc4fef002c4ef9445129182e3c4451294e2f0222474e91588f24484a8867ce206800144a88670c200208c000082f004e90588f2f0b4eb9400249ce588f72072a00203c0000008e4c0308002840d9fc80002200b28365342002e1883c1438802f042f034878002c2f0b4eb9445129184fef001028004a006616e68b6602388620044cd77cfc4fef002c4e75424660d02c532f0b206e00284e90588f722c2a40302d004871c0e088b2856604b08267d02c2a002c4a866728722cb285663e2f0022474e91588fb1ca57c1730144812f012f022f03486d001420464e904fef0010e68be18a3b4200484a836602388242a72f0b206e00104e90508f6084428160ce000000000000000000004451299044512c0200000000000000004451299044512b0c41b9ec6041b9eb2041b9e69041b9ec8041b9ec6041b9eb1041b9ecb041b9e7a041b9ef9041b9ece041b9ef7041b9ef7041b9ef9041b9ece041b9efd041b9edb0",
+      "ram": "0x445128e0",
+      "what": "(area mod) cm_main.c: menu delle machine, testi, grafiche e pagine SYN della machine 44"
+    },
+    {
+      "section": 3,
+      "addr": "0X40377000",
+      "len": 4,
+      "append": true,
+      "hex": "00000000",
+      "ram": "0x445128d0",
+      "what": "(area mod) tabella dei clienti, posto 0"
+    },
+    {
+      "section": 3,
+      "addr": "0X40377004",
+      "len": 4,
+      "append": true,
+      "hex": "00000000",
+      "ram": "0x445128d4",
+      "what": "(area mod) tabella dei clienti, posto 1"
+    },
+    {
+      "section": 3,
+      "addr": "0X40377008",
+      "len": 4,
+      "append": true,
+      "hex": "00000000",
+      "ram": "0x445128d8",
+      "what": "(area mod) tabella dei clienti, posto 2"
+    },
+    {
+      "section": 3,
+      "addr": "0X4037700C",
+      "len": 4,
+      "append": true,
+      "hex": "00000000",
+      "ram": "0x445128dc",
+      "what": "(area mod) tabella dei clienti, posto 3"
+    },
+    {
+      "section": 3,
+      "addr": "0X40350414",
+      "len": 4,
+      "append": true,
+      "hex": "44512cb0",
+      "ram": "0x444ebce4",
+      "what": "(area mod) lista di avvio: cm_boot (pagine SYN della machine 44 in syn-pages)"
+    },
+    {
+      "section": 3,
+      "addr": "0X4019421A",
+      "len": 4,
+      "expect_sha256": "01b2c2f22573cef5765222084d2b999fe2d59b7a5c05240a24899297625a5498",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 497: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X4019422C",
+      "len": 4,
+      "expect_sha256": "1499682bc5cfd4d5a986954fe4ac04618ee1f74313263202a97a53a3830d69cb",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 497: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X40194264",
+      "len": 4,
+      "expect_sha256": "d0dcac8746f79838160c95185b59b332544ed390d470b7a82c1a86cd43a9fec3",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 498: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X40194276",
+      "len": 4,
+      "expect_sha256": "82a1cec98131bf84e985fe3598335fbdd43c207914e43e81e4e981de35d8aeaa",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 498: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X401942BA",
+      "len": 4,
+      "expect_sha256": "e860b97beb5fa3d687a4b5d12722a5512e4b8849521c66082a2bffed4b266448",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 499: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X401942C8",
+      "len": 4,
+      "expect_sha256": "480b2f4f8a58c80df02b6d92934e015055d6705c9fe392bafd14aed163747fc7",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 499: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X4019430C",
+      "len": 4,
+      "expect_sha256": "e860b97beb5fa3d687a4b5d12722a5512e4b8849521c66082a2bffed4b266448",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 500: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X4019431A",
+      "len": 4,
+      "expect_sha256": "de2e3cc14e72ee7e14758e1be8a3c079fc15743eee8e2c9c298315b8b8087ef0",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 500: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X40194360",
+      "len": 4,
+      "expect_sha256": "01b2c2f22573cef5765222084d2b999fe2d59b7a5c05240a24899297625a5498",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 501: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X4019436E",
+      "len": 4,
+      "expect_sha256": "1499682bc5cfd4d5a986954fe4ac04618ee1f74313263202a97a53a3830d69cb",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 501: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X401943AA",
+      "len": 4,
+      "expect_sha256": "d0dcac8746f79838160c95185b59b332544ed390d470b7a82c1a86cd43a9fec3",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 502: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X401943B8",
+      "len": 4,
+      "expect_sha256": "b224399fccc94e06c3b84d712c7af7b584ee614d1534ea62bd16ce9a0df21f0e",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 502: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X401943FC",
+      "len": 4,
+      "expect_sha256": "879f0f20273183c5bace44fef0b46e4192ca2569b1d93dd7244d9a4fd998b465",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 503: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X4019440E",
+      "len": 4,
+      "expect_sha256": "c6c9ac4b93c2743f0e63d7b50cd795891399e651f80b5b6bef0ff648b704f087",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 503: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X40194444",
+      "len": 4,
+      "expect_sha256": "b1ac76b04de1e09ff6d4de664a2b3e1d8a6f8c9694bd14d2fe4ec6156cf470c2",
+      "hex": "44512f7c",
+      "what": "formattatore dell'id 504: cm_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X40194456",
+      "len": 4,
+      "expect_sha256": "09ec253d9276207821037c443342706fee7d2ad2bb491ba3d8742b568606bdc9",
+      "hex": "44512f6c",
+      "what": "grafica dell'id 504: cm_gfx_proto"
+    },
+    {
+      "section": 3,
+      "addr": "0X400A4E78",
+      "len": 6,
+      "expect_sha256": "3acb84537ae0431005516cc30861cb723e0b6c9403477e4dc825a53ba923b79b",
+      "hex": "4eb944512d00",
+      "what": "interrupt audio: cm_block (i clienti, una volta per blocco)"
+    },
+    {
+      "section": 3,
+      "addr": "0X40026514",
+      "len": 6,
+      "expect_sha256": "05372b3f1ee23375c02ba24aa40ebdd4990401555840b948a33af8c2e43df491",
+      "hex": "47f944512d36",
+      "what": "elenco delle machine: cm_menu_allowed (i tipi al posto della 44)"
+    },
+    {
+      "section": 3,
+      "addr": "0X40026556",
+      "len": 2,
+      "expect_sha256": "64518f9ba578f86b5d0297815a8f63bc3c1ea33e07982ffb6f2532a84843fea5",
+      "hex": "7035",
+      "what": "elenco delle machine: id fino a 52"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002F286",
+      "len": 6,
+      "expect_sha256": "88237236142ed95c44e9932d2d89bf973ee6cf41a7879d67198a3b3a2e63c40b",
+      "hex": "4eb944512d9c",
+      "what": "menu delle machine: cm_menu_name"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002EEB4",
+      "len": 6,
+      "expect_sha256": "498796ccdf23eadc911b25033b09c336ea8a823922a1decbe77ded403bafba78",
+      "hex": "4ef944512dd8",
+      "what": "categoria della machine: cm_category"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002FBAE",
+      "len": 8,
+      "expect_sha256": "3097b4cd688fb6205c59299edbac5a7f73a0f59a7b4d00f08ad3e437d5345afc",
+      "hex": "4eb9445128e06006",
+      "what": "menu delle machine: cursore sul tipo della traccia (cm_menu_cursor)"
+    },
+    {
+      "section": 3,
+      "addr": "0X40031272",
+      "len": 6,
+      "expect_sha256": "ed05dbae3cc87aebba7efa0bb1282f783bcc7af7f44b9c78c54a2ff5184aa90d",
+      "hex": "4eb944512e1a",
+      "what": "manopola della machine: cm_current_machine"
+    },
+    {
+      "section": 3,
+      "addr": "0X40025594",
+      "len": 8,
+      "expect_sha256": "976fc155ef2e9fd880ab7d2263354e327916a0308f38dc49a6e55b5fe431ccd5",
+      "hex": "4ef944512e324e71",
+      "what": "machine del suono: cm_set_machine (tipo e valori di partenza del cliente)"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002F2B2",
+      "len": 2,
+      "expect_sha256": "284ff5803bba9ed2df9d2334c1df9bce86e0042a79cb0f22fb3c475477d86575",
+      "hex": "7235",
+      "what": "menu: valori fino a 52"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002F2B8",
+      "len": 6,
+      "expect_sha256": "258ca646b338d1645123b99bfb9bab552660e6696b26d9c5ce94448835e0da0d",
+      "hex": "4eb9445128ee",
+      "what": "menu: la machine del suono come valore del menu"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002F95C",
+      "len": 10,
+      "expect_sha256": "28c4fdb167f6cd018c3708caa67a8f6c1532ede6ad9d7ddcd4c4bb11f2db0618",
+      "hex": "4eb9445129024e714e71",
+      "what": "menu: la machine d'apertura come valore del menu"
+    },
+    {
+      "section": 3,
+      "addr": "0X4002F3E6",
+      "len": 6,
+      "expect_sha256": "88237236142ed95c44e9932d2d89bf973ee6cf41a7879d67198a3b3a2e63c40b",
+      "hex": "4eb944512d9c",
+      "what": "menu: nome della machine scelta (YES), cm_menu_name"
+    },
+    {
+      "section": 7,
+      "addr": "0X4007E310",
+      "len": 372,
+      "append": true,
+      "hex": "202f0004223c434d454eb2b94700400066162200207c4700400092b947004004b2b9470040086524223c434d454eb2b947020600661490b947020604207c47020600b0b947020608650291c820084e754fefffe448d73c1c262f00242403282f0020068280000000266f00280c820000383f6266223c000007084c41200242a74bfaff7e4e95588f49f94702055424484a88674a70144c02080020403028065241e80652e08871802f004e95588f4a886650424041ea001029902c00374000342f4b00282f4300242f440020206a000c4cd73c1c4fef001c4ed0428260a0207c40009a8a29882c002f4b00282f4300242f4400204cd73c1c4fef001c4ef9400097dc244860ac2f03207c40009a8a2f02222f00102001226f000c0680800000000c800000383f621e263c000007084c43000041f94702055420700c004a886606207c40009a8a2f4100102f49000c241f261f4ed00000000000000000000000000000000000000000000000000000000000000000",
+      "ram": "0x47020400",
+      "what": "(area motori) cm_engine.c: il motore 11 al cliente del tipo della voce"
+    },
+    {
+      "section": 7,
+      "addr": "0X4001494C",
+      "len": 4,
+      "expect_sha256": "5616c74f63f4699641431f3924152304301128e48219c8de19672be5df20b3ee",
+      "hex": "47020450",
+      "what": "motore 11: prep di custom-machines"
+    },
+    {
+      "section": 7,
+      "addr": "0X4001491C",
+      "len": 4,
+      "expect_sha256": "7f4bc2d327bd174518207198963cb1dce55c9b3fd3411e1e0cf492f1c39eecb5",
+      "hex": "47020506",
+      "what": "motore 11: render di custom-machines"
+    }
+  ]
+}

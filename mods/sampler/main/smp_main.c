@@ -5,11 +5,12 @@
  * type travels in 0x1A, the overdrive's word (engine/syn.c reads it, then zeroes it). The values reach the voice
  * engine like any machine's; nothing here is saved.
  *
- * Here:
+ * Here, as types 0..3 of mods/custom-machines (cm.h: sm_boot registers sm_client; the host owns the menu, the
+ * value texts and graphics of 497..504, the SYN pages of machine 44 and the audio-block hook):
  * - four machines in the machine menu, as on the Digitakt: ONESHOT, WERP, REPITCH, SLICE are menu values 45..48
- *   (SM_FIRST + type) in place of machine 44; picking one sets machine 44, the type, and the type's start values
- *   of knobs E, F, G (sm_set_machine, in front of the OS's 0x40025594). The OS never stores 45..48;
- * - two SYN pages through syn-pages (sm_boot registers machine 44): 1/2 the Digitakt's page; 2/2 the sample's
+ *   in place of machine 44; picking one sets machine 44, the type, and the type's start values of knobs E, F, G
+ *   (sm_start). The OS never stores 45..48;
+ * - two SYN pages (sm_record, sm_title, sm_draw): 1/2 the Digitakt's page; 2/2 the sample's
  *   waveform with the type's three knobs and one parameter of the machine's own under it (knob H: ONESHOT XFAD,
  *   WERP RAND, REPITCH KEY, SLICE ORDR). It lives in logical index 0x36, which sy-fm4 saves, locks and copies to
  *   the voice CPU; on page 2/2 knob H's descriptor (503) is LEV's rewritten for it, on 1/2 back as LEV;
@@ -23,6 +24,7 @@
  */
 #include <stdint.h>
 #include "synpages.h"
+#include "cm.h"
 
 typedef uint32_t u32;
 typedef int32_t s32;
@@ -40,7 +42,6 @@ typedef int32_t s32;
 #define TEMPO (*(const volatile u32 *)0x402D7360u)      /* BPM x 120 */
 #define SHARED(off) (0x10000000u + (off))  /* shared RAM, the voice CPU's 0 */
 #define SHARED_TEMPO (*(volatile u32 *)SHARED(0x7F0))
-#define ORIG_BLOCK ((void (*)(u32))0x40095608u)
 #define UI_ROOT (*(uint8_t *const volatile *)0x444E2334u)
 #define UI_DIRTY 96                         /* +64 ViewController, +32 "to redraw" */
 
@@ -153,6 +154,35 @@ static void set_row(u32 id, const knob_t *n, u32 lix) {
 static void fit_knobs(int t) {
     for (int k = 0; k < 3; k++)
         set_row(knob_ids[k], &knobs[t][k], LIX_P5 + k);
+}
+
+/* knobs A, B, C, D as built (another client of custom-machines may have rewritten them) */
+static const u32 fixed_ids[4] = {ID_TUNE, ID_PLAY, ID_BR, ID_SAMP};
+static const uint8_t fixed_rows[4] = {0, 1, 2, 7};
+
+static void fit_fixed(void) {
+    for (int k = 0; k < 4; k++) {
+        const desc_t *s = &sm_rows[fixed_rows[k]];
+        volatile desc_t *r = ROW(fixed_ids[k]);
+        if (r->longname != s->longname) {
+            r->longname = s->longname;
+            r->shortname = s->shortname;
+            r->min = s->min;
+            r->max = s->max;
+            r->def = s->def;
+            r->lix = s->lix;
+        }
+    }
+}
+
+/* the type's descriptors (custom-machines calls it before the menu, texts, graphics and pages): knob H is LEV,
+ * or the machine's own while page 2/2 shows it */
+static void sm_activate(u32 type) {
+    int t = (int)clampi((s32)(type & 0xFF), 3);
+    fit_fixed();
+    fit_knobs(t);
+    if ((type & CM_RESET) || ROW(ID_H)->longname != xpar[t].name)
+        set_row(ID_H, &lev, LIX_LEV);
 }
 
 /* ---- value texts */
@@ -337,18 +367,13 @@ static void format(u32 id, s32 value, char *buf, int t) {
     *b = 0;
 }
 
-void sm_invoke(const void *fn, s32 value, char *buf) {
-    int t = track_type();
-    fit_knobs(t);
-    format(id_of(fn, 20), value, buf, t);
-}
-
-/* std::function manager: nothing to copy or free */
-int sm_mgr(void *dst, const void *src, int op) {
-    (void)dst;
-    (void)src;
-    (void)op;
-    return 0;
+/* value texts (custom-machines' cm_invoke); TUNE keeps SP TWINSHOT's */
+static int sm_invoke(const void *fn, s32 value, char *buf) {
+    u32 id = id_of(fn, 20);
+    if (id == ID_TUNE)
+        return 0;
+    format(id, value, buf, track_type());
+    return 1;
 }
 
 /* ---- the waveform */
@@ -475,24 +500,27 @@ static void stock_gfx(u32 id, s32 val, void *bm, s32 x, s32 y) {
         ((void (*)(const void *, s32, void *, s32, s32))f[3])(f, val, bm, x, y);
 }
 
-void sm_gfx(const void *fn, s32 val, void *bm, s32 x, s32 y) {
+/* knob graphics (custom-machines' cm_gfx); TUNE keeps SP TWINSHOT's */
+static int sm_gfx(const void *fn, s32 val, void *bm, s32 x, s32 y) {
     u32 id = id_of(fn, 36), i = clampi(val, 0x7F00) >> 8;
     int top = *(int32_t *)((uint8_t *)bm + 8) - 16 - y;
     s32 t = active_track();
     int ty = track_type();
     char buf[8];
     switch (id) {
+    case ID_TUNE:
+        return 0;
     case ID_PLAY:
         gfx_play(bm, x, top, clampi((s32)i, 3));
-        return;
+        return 1;
     case ID_BR:
         stock_gfx(ID_STOCK_BR, val, bm, x, y);
-        return;
+        return 1;
     case ID_SAMP:
         if (i == wave_slot && wave_ready(i)) {
             part_t all = {0, 0x7800, -1, 0, 0};
             draw_wave(bm, x + 1, top + 1, 24, 15, &all, 0);
-            return;
+            return 1;
         }
         break;
     case ID_P5:
@@ -504,23 +532,20 @@ void sm_gfx(const void *fn, s32 val, void *bm, s32 x, s32 y) {
             if (id != ID_P7)
                 p.l = -1;
             draw_wave(bm, x + 1, top + 1, 24, 15, &p, 1);
-            return;
+            return 1;
         }
         break;
     case ID_H:
         if (ROW(ID_H)->lix != LIX_X) {
             stock_gfx(ID_STOCK_LEV, val, bm, x, y);
-            return;
+            return 1;
         }
         break;
     }
     format(id, val, buf, ty);
     text(bm, x, y, buf);
+    return 1;
 }
-
-/* copied by the OS into each object's +20 and +36 (make_patch.py points the constructors here) */
-const void *const sm_proto[4] __attribute__((aligned(4))) = {0, 0, (const void *)sm_mgr, (const void *)sm_invoke};
-const void *const sm_gfx_proto[4] __attribute__((aligned(4))) = {0, 0, (const void *)sm_mgr, (const void *)sm_gfx};
 
 /* ---- pages (syn-pages) */
 
@@ -673,16 +698,10 @@ static void sm_draw(void *view, void *bm, u32 page) {
     }
 }
 
-static const sp_machine_t sm_pages = {ID_TUNE, 2, sm_record, sm_title, sm_draw};
-
-void sm_boot(void) {
-    sp_register(&sm_pages);
-}
-
-/* ---- once per audio block, in place of the call to 0x40095608 */
+/* ---- once per audio block (custom-machines' cm_block) */
 static uint16_t seen;
 
-void sm_block(u32 arg) {
+void sm_block(void) {
     SHARED_TEMPO = TEMPO;
     uint16_t done = WAVE_DONE;
     if (done != seen) {                         /* more of the waveform: redraw */
@@ -691,159 +710,31 @@ void sm_block(u32 arg) {
         if (ui)
             ui[UI_DIRTY] = 1;
     }
-    ORIG_BLOCK(arg);
 }
 
-/* ---- the machine menu: ONESHOT, WERP, REPITCH, SLICE in place of machine 44 (make_patch.py points the OS here)
- *
- * The menu's values go through the OS's machine list (0x400264B6: ids 0..44 allowed on the track, by category),
- * the item's name (0x400A6704 from 0x4002F286; the name shown after YES, 0x4002F3E6), its category (0x4002EEB4:
- * icon and order) and the cursor on the current machine (0x4002FBAE); picking an item, or turning the machine knob
- * (0x40031242), calls 0x40025594.
- * While the cursor moves the OS sets the highlighted machine, then brings the menu back to the sound's machine
- * (0x4002F2AE): if that differs from the machine the menu opened on (+436) it asks "Confirm? Y/N". Both are
- * menu values too (sm_menu_set, sm_menu_opened). */
-#define SM_FIRST 45u                        /* menu values 45..48 = machine 44, type 0..3 */
-#define SM_MACHINE 44u
-#define OS_ALLOWED ((u32 (*)(u32, u32))0x400A64F2u)       /* machine allowed on a track kind */
-#define OS_NAME ((u32 (*)(u32))0x400A6704u)               /* machine name (char *, in d0) */
-#define OS_SOUND_MACHINE ((u32 (*)(void *))0x400249CEu)
-#define CATEGORY ((const uint8_t *)0x4024D8DDu)          /* machine -> category (icon, order) */
-#define SOUND_DATA 40                       /* sound vtable: +40 the sound's data, +16 "changed" */
-#define SOUND_CHANGED 16
-#define DATA_LIX 20                         /* data + 20 + 2 * logical index: 0x400A321A copies them to the track */
-
+/* ---- custom-machines: types 0..3 */
 static const char *const machine_names[4] = {"ONESHOT", "WERP", "REPITCH", "SLICE"};
 
-/* in place of 0x400A64F2 in the list's loop (0x40026514), which now runs to 48 */
-u32 sm_menu_allowed(u32 id, u32 kind) {
-    if (id == SM_MACHINE)
-        return 0;
-    return OS_ALLOWED(id - SM_FIRST < 4 ? SM_MACHINE : id, kind);
-}
-
-/* the item's name (0x4002F286) */
-u32 sm_menu_name(u32 id) {
-    return id - SM_FIRST < 4 ? (u32)machine_names[id - SM_FIRST] : OS_NAME(id);
-}
-
-/* in place of 0x4002EEB4: the category, 0 outside the table */
-u32 sm_category(u32 id) {
-    if (id - SM_FIRST < 4)
-        id = SM_MACHINE;
-    return id <= SM_MACHINE ? CATEGORY[id] : 0;
-}
-
-/* the current machine as the menu and the machine knob see it */
-static u32 menu_value(u32 machine) {
-    return machine == SM_MACHINE ? SM_FIRST + (u32)track_type() : machine;
-}
-
-/* the machine knob (0x40031272): the sound's machine */
-u32 sm_current_machine(void *sound) {
-    return menu_value(OS_SOUND_MACHINE(sound));
-}
-
-/* the menu's cursor (0x4002FBAE, a2 = the menu): the machine at +460, as a menu value */
-u32 sm_menu_cursor_value(u32 machine) {
-    return menu_value(machine);
-}
-void sm_menu_cursor(void);
-__asm__(
-    "    .text\n"
-    "    .globl sm_menu_cursor\n"
-    "sm_menu_cursor:\n"
-    "    move.l 460(%a2),-(%sp)\n"
-    "    jsr sm_menu_cursor_value\n"
-    "    addq.l #4,%sp\n"
-    "    rts\n");
-
-/* 0x4002F2AE(menu, machine): the sound's machine as a menu value (d2 and d0; d1 = 49, the bound after it) */
-void sm_menu_set(void);
-__asm__(
-    "    .text\n"
-    "    .globl sm_menu_set\n"
-    "sm_menu_set:\n"
-    "    move.l %d1,-(%sp)\n"
-    "    move.l 12(%a6),-(%sp)\n"
-    "    jsr sm_menu_cursor_value\n"
-    "    addq.l #4,%sp\n"
-    "    move.l (%sp)+,%d1\n"
-    "    move.l %d0,%d2\n"
-    "    rts\n");
-
-/* the menu's constructor (0x4002F95C, a2 = the menu, d2 = the sound's machine): the machine it opened on (+436) as a
- * menu value, then the store it replaces (+432 = the caller's 12(a6)) */
-void sm_menu_opened(void);
-__asm__(
-    "    .text\n"
-    "    .globl sm_menu_opened\n"
-    "sm_menu_opened:\n"
-    "    move.l %d2,-(%sp)\n"
-    "    jsr sm_menu_cursor_value\n"
-    "    addq.l #4,%sp\n"
-    "    move.l %d0,436(%a2)\n"
-    "    move.l 12(%a6),432(%a2)\n"
-    "    rts\n");
-
-/* 0x40025594(sound, machine, track, flag): its first two instructions, then the rest of it */
-u32 sm_orig_set_machine(void *sound, u32 machine, u32 track, u32 flag);
-__asm__(
-    "    .text\n"
-    "    .globl sm_orig_set_machine\n"
-    "sm_orig_set_machine:\n"
-    "    lea -40(%sp),%sp\n"
-    "    movem.l %d2-%d6/%a2-%a6,(%sp)\n"
-    "    jmp 0x4002559c\n");
-
-/* a value of the sound and of the track's live values (the menu reads the type back from these at once) */
-static void put(volatile uint16_t *w, u32 track, int lix, u32 v) {
-    w[lix] = (uint16_t)v;
-    if (track < 8)
-        ((volatile uint16_t *)TRACKS)[0xE + TRACK_WORDS * track + lix] = (uint16_t)v;
-}
-
-/* in front of 0x40025594: a menu value sets machine 44, then the type and the type's start values of E, F, G and H
- * (the OS resets a machine's values only when the machine changes), as the OS does: the sound's data, then
- * "changed". The same machine again keeps its values. */
-u32 sm_set_machine(void *sound, u32 machine, u32 track, u32 flag) {
-    u32 type = machine - SM_FIRST;
-    if (type >= 4)
-        return sm_orig_set_machine(sound, machine, track, flag);
-    fit_knobs((int)type);
-    set_row(ID_H, &lev, LIX_LEV);               /* the OS's reset sees LEV's descriptor */
-    u32 from = OS_SOUND_MACHINE(sound);
-    volatile uint16_t *live = (volatile uint16_t *)TRACKS + 0xE + TRACK_WORDS * track + LIX_TYPE;
-    uint16_t was = track < 8 ? *live : 0;
-    if (track < 8)                              /* the type first: the menu may read it back during the call */
-        *live = (uint16_t)(type << 8);
-    u32 r = sm_orig_set_machine(sound, SM_MACHINE, track, flag);
-    if (!(r & 0xFF)) {
-        if (track < 8)
-            *live = was;
-        return r;
-    }
-    const u32 *vt = *(const u32 *const *)sound;
-    uint8_t *data = (uint8_t *)((u32(*)(void *))vt[SOUND_DATA / 4])(sound);
-    volatile uint16_t *w = (volatile uint16_t *)(data + DATA_LIX);
-    if (from == SM_MACHINE && (u32)(w[LIX_TYPE] >> 8) == type)
-        return r;
-    if (from != SM_MACHINE) {                   /* from another machine: TUNE PLAY BR LEV too (SAMP stays) */
-        put(w, track, LIX_TUNE, sm_rows[0].def);
-        put(w, track, LIX_PLAY, sm_rows[1].def);
-        put(w, track, LIX_BR, sm_rows[2].def);
-        put(w, track, LIX_LEV, sm_rows[6].def);
+/* a sound becomes one of the four (custom-machines' cm_set_machine): the type's start values of E, F, G and H; from
+ * another machine (or another client's type) TUNE PLAY BR LEV too (SAMP stays) */
+static void sm_start(volatile uint16_t *w, u32 track, u32 type, int same) {
+    if (!same) {
+        cm_put(w, track, LIX_TUNE, sm_rows[0].def);
+        cm_put(w, track, LIX_PLAY, sm_rows[1].def);
+        cm_put(w, track, LIX_BR, sm_rows[2].def);
+        cm_put(w, track, LIX_LEV, sm_rows[6].def);
     }
     for (int k = 0; k < 3; k++)
-        put(w, track, LIX_P5 + k, knobs[type][k].def);
-    put(w, track, LIX_TYPE, type << 8);
-    put(w, track, LIX_X, xpar[type].def);
-    ((void (*)(void *, u32))vt[SOUND_CHANGED / 4])(sound, 0);
-    return r;
+        cm_put(w, track, LIX_P5 + k, knobs[type][k].def);
+    cm_put(w, track, LIX_X, xpar[type].def);
 }
 
-__attribute__((section(".entries"), used)) const void *const sm_entries[13] = {
-    (const void *)sm_proto, (const void *)sm_block, (const void *)sm_rows, (const void *)sm_gfx_proto,
-    (const void *)sm_boot, (const void *)sm_menu_allowed, (const void *)sm_menu_name, (const void *)sm_category,
-    (const void *)sm_current_machine, (const void *)sm_menu_cursor, (const void *)sm_set_machine,
-    (const void *)sm_menu_set, (const void *)sm_menu_opened};
+static const cm_client_t sm_client = {0, 4, machine_names, 0, 2, sm_activate, sm_invoke, sm_gfx,
+                                      sm_record, sm_title, sm_draw, sm_start, sm_block};
+
+void sm_boot(void) {
+    cm_register(&sm_client);
+}
+
+__attribute__((section(".entries"), used)) const void *const sm_entries[2] = {(const void *)sm_rows,
+                                                                              (const void *)sm_boot};

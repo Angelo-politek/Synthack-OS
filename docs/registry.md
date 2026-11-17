@@ -33,7 +33,9 @@ Generated from `tools/build/registry.py` (`python tools/build/registry.py`); `te
 | `0x00026000` | `0x0002a000` | lfo3 | third LFO (Synfact port): engine (source of the SRAM copy), page, actions |
 | `0x0002a000` | `0x0002b800` | about | code and data |
 | `0x0002b800` | `0x0002e000` | sample-manager | code and data |
-| `0x0002e000` | `0x00032000` | **free** | for new mods: code and data |
+| `0x0002e000` | `0x0002e010` | custom-machines | client table (cm_layout.TABLE): 4 pointers, written by each client's cm_register |
+| `0x0002e010` | `0x0002ec00` | custom-machines | host on the main CPU: machine menu, value texts and graphics, SYN pages of machine 44 |
+| `0x0002ec00` | `0x00032000` | **free** | for new mods: code and data |
 | `0x00032000` | `0x00038000` | arp | arpeggiator (Synfact port): code and data |
 | `0x00038000` | `0x0003e000` | poly | POLY (Synfact port): groups, voice allocation, TRIG page 3 (GPL-2.0-or-later) |
 | `0x0003e000` | `0x0003fff0` | idspace | code; descriptors, object definitions and pages the mods write (idspace_layout) |
@@ -44,7 +46,7 @@ Generated from `tools/build/registry.py` (`python tools/build/registry.py`); `te
 | `0x00058200` | `0x0005c000` | arp | BSS of the arpeggiator (runtime RAM only, zeroed by the loader) |
 | `0x0005c000` | `0x0007fff0` | **free** | for new mods: runtime RAM only |
 
-Boot list (`+0x7400`, 8 pointers called after unpacking): slot 0 sy-fm4, slot 1 sampler, slot 2 xparams, slot 3 sfcore, slot 4 idspace.
+Boot list (`+0x7400`, 8 pointers called after unpacking): slot 0 sy-fm4, slot 1 sampler, slot 2 xparams, slot 3 sfcore, slot 4 idspace, slot 5 custom-machines.
 
 sfcore module table (`+0x1b000`, 8 pointers, initialized in this order): slot 0 modulation-skip, slot 1 about, slot 2 recorder, slot 3 lfo3, slot 4 arp, slot 5 poly, slot 6 sample-manager.
 
@@ -69,6 +71,7 @@ Free tails that the stock boot zeroes: `0x80007330–0x80008000`, `0x8000f860–
 | `0x0000` | `0x4000` | sy-fm4 | voice engine (engine 4) and its state |
 | `0x4000` | `0x00020000` | sampler | voice engine (engine 11), interpolation table, zero-crossing grids |
 | `0x00020000` | `0x00020400` | long-samples | runtime receiver of long samples (engine/rx.c), end of the audio interrupt |
+| `0x00020400` | `0x00020600` | custom-machines | engine 11 prep/render, handed per voice to the client of the sound's type |
 
 ## Shared RAM (CPU #1 at `0x10000000` + offset, CPU #2 at offset)
 

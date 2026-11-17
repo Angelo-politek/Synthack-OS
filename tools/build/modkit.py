@@ -107,18 +107,19 @@ class Mod:
     # ---------------------------------------------------------------- compilazione
     def compile(self, sources: list[str], base: int | None = None, end: int | None = None, cflags: str = CFLAGS,
                 defs: dict[str, int] | None = None, entry: str | None = None, sections: str | None = None,
-                bss: bool = False, emac: bool = False) -> Code:
+                bss: bool = False, emac: bool = False, headers: list[Path] | None = None) -> Code:
         """Compila e collega i sorgenti (.S, .c) a `base` (indirizzo in RAM; senza: lo spazio della mod nell'area
         mod). defs: simboli per l'assemblatore (--defsym) e macro per il C (-D). Niente libgcc. Niente .bss, a meno
         di bss=True: allora conta fino a _end per lo spazio (l'area mod e' azzerata oltre il codice).
-        sections: le opzioni -j di objcopy ("" = tutto). emac=True: riempie code.emac."""
+        sections: le opzioni -j di objcopy ("" = tutto). emac=True: riempie code.emac. headers: file di altre mod
+        (es. mods/syn-pages/synpages.h) copiati accanto ai sorgenti."""
         if base is None:
             lo, hi = self.space()
             base, end = modarea_layout.RAM + lo, modarea_layout.RAM + hi
         defs = defs or {}
         with tempfile.TemporaryDirectory(prefix=f"{self.name}-") as tmp:
             tmp = Path(tmp)
-            for f in [*(REPO / "sdk").glob("*.h"), *self.here.iterdir()]:     # sdk/synthack.h accanto ai sorgenti
+            for f in [*(REPO / "sdk").glob("*.h"), *self.here.iterdir(), *(headers or [])]:   # sdk/synthack.h accanto
                 if f.suffix in (".S", ".s", ".c", ".h"):
                     shutil.copy(f, tmp / f.name)
             env = ENV + f"cd {eft.to_wsl_path(tmp)}; "

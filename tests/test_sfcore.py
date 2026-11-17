@@ -90,7 +90,7 @@ def test_chained_sites_follow_the_existing_hooks():
     assert jmp(0x4000_839E) in blob("perf-fx")                    # pf_ev, poi il dispatcher: core_key
     assert jmp(0x400A_38D6) in blob("cpu-meter")                  # dopo il prologo: core_render_in
     assert jmp(0x400B_620C) in blob("long-samples")               # scritture rifiutate: core_fs_write
-    assert jmp(0x4002_559C) in blob("sampler")                    # machine: core_native_machine_select
+    assert jmp(0x4002_559C) in blob("custom-machines")            # machine: core_native_machine_select
     fx3 = json.loads((ROOT / "mods" / "fx3" / "patch.json").read_text(encoding="utf-8"))
     mix = next(p for p in fx3["patches"] if p.get("addr", "").upper() == "0X4008FB7C")
     assert mix["len"] == 10 and mix["hex"].startswith("4eb9")    # jsr, ritorna a 0x4008FB86: core_main_mix

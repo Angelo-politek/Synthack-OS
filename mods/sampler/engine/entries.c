@@ -1,7 +1,6 @@
-/* The blob's entry table, at its link address: what make_patch.py writes into section 7's prep and
- * render tables for engine 11. */
-#include <stdint.h>
+/* The blob's header, at its link address: types 0..3 of custom-machines' engine 11 (cm.h, cm_engine.c). */
+#include "cm.h"
 void syn_smp_prep(int32_t, uint8_t *, uint8_t *);
 void syn_smp_render(int32_t *, uint8_t *);
 __attribute__((section(".entries"), used))
-void *const smp_entries[2] = {(void *)syn_smp_prep, (void *)syn_smp_render};
+const cm_engine_t smp_entries = {CM_ENGINE_MAGIC, 0, 4, syn_smp_prep, syn_smp_render};

@@ -1,0 +1,6 @@
+{
+  "title": "Custom machines",
+  "kind": "infra",
+  "status": "beta",
+  "summary": "Machines added to the machine menu as types of machine 44, with their own SYN pages and engine: SAMPLER's four and a CUSTOM section."
+}

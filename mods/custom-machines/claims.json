@@ -1,0 +1,10 @@
+{
+  "modarea": [
+    ["0x2e000", "0x2e010", "client table (cm_layout.TABLE): 4 pointers, written by each client's cm_register"],
+    ["0x2e010", "0x2ec00", "host on the main CPU: machine menu, value texts and graphics, SYN pages of machine 44"]
+  ],
+  "engine": [
+    ["0x20400", "0x20600", "engine 11 prep/render, handed per voice to the client of the sound's type"]
+  ],
+  "boot_slot": 5
+}
