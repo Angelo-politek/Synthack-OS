@@ -35,7 +35,8 @@ Generated from `tools/build/registry.py` (`python tools/build/registry.py`); `te
 | `0x0002b800` | `0x0002e000` | sample-manager | code and data |
 | `0x0002e000` | `0x0002e010` | custom-machines | client table (cm_layout.TABLE): 4 pointers, written by each client's cm_register |
 | `0x0002e010` | `0x0002ec00` | custom-machines | host on the main CPU: machine menu, value texts and graphics, SYN pages of machine 44 |
-| `0x0002ec00` | `0x00032000` | **free** | for new mods: code and data |
+| `0x0002ec00` | `0x00031000` | riser | RISER on the main CPU: descriptors, value texts, knob graphics, three SYN pages, the counter's display |
+| `0x00031000` | `0x00032000` | **free** | for new mods: code and data |
 | `0x00032000` | `0x00038000` | arp | arpeggiator (Synfact port): code and data |
 | `0x00038000` | `0x0003e000` | poly | POLY (Synfact port): groups, voice allocation, TRIG page 3 (GPL-2.0-or-later) |
 | `0x0003e000` | `0x0003fff0` | idspace | code; descriptors, object definitions and pages the mods write (idspace_layout) |
@@ -46,7 +47,7 @@ Generated from `tools/build/registry.py` (`python tools/build/registry.py`); `te
 | `0x00058200` | `0x0005c000` | arp | BSS of the arpeggiator (runtime RAM only, zeroed by the loader) |
 | `0x0005c000` | `0x0007fff0` | **free** | for new mods: runtime RAM only |
 
-Boot list (`+0x7400`, 8 pointers called after unpacking): slot 0 sy-fm4, slot 1 sampler, slot 2 xparams, slot 3 sfcore, slot 4 idspace, slot 5 custom-machines.
+Boot list (`+0x7400`, 8 pointers called after unpacking): slot 0 sy-fm4, slot 1 sampler, slot 2 xparams, slot 3 sfcore, slot 4 idspace, slot 5 custom-machines, slot 6 riser.
 
 sfcore module table (`+0x1b000`, 8 pointers, initialized in this order): slot 0 modulation-skip, slot 1 about, slot 2 recorder, slot 3 lfo3, slot 4 arp, slot 5 poly, slot 6 sample-manager.
 
@@ -72,6 +73,7 @@ Free tails that the stock boot zeroes: `0x80007330–0x80008000`, `0x8000f860–
 | `0x4000` | `0x00020000` | sampler | voice engine (engine 11), interpolation table, zero-crossing grids |
 | `0x00020000` | `0x00020400` | long-samples | runtime receiver of long samples (engine/rx.c), end of the audio interrupt |
 | `0x00020400` | `0x00020600` | custom-machines | engine 11 prep/render, handed per voice to the client of the sound's type |
+| `0x00020600` | `0x00026000` | riser | RISER voice engine (cm_engine_t first, cm_layout.ENGINE_CLIENTS) and its state |
 
 ## Shared RAM (CPU #1 at `0x10000000` + offset, CPU #2 at offset)
 
@@ -83,7 +85,9 @@ Free tails that the stock boot zeroes: `0x80007330–0x80008000`, `0x8000f860–
 | `0x0640` | `0x06e0` | xparams | machine words, logical indices 0x11..0x1a of each digital track as set (locks applied, not smoothed), 20 B a track |
 | `0x0700` | `0x0780` | xparams | logical indices 0x36..0x3d of each digital track, locks applied (sy-fm4 pages 2/3 and 3/3, sampler knob H) |
 | `0x0780` | `0x07c8` | long-samples | the project's list of long samples: 'LSM1' +0x780, count +0x784, 64 positions +0x788 (index in the CPU #2 table, 0xFF = empty), read by the SAMPLER engine |
+| `0x07c8` | `0x07f0` | riser | RISER counter, 5 B a voice (riser.h), written by the voice CPU |
 | `0x07f0` | `0x07f4` | sampler | tempo, BPM x 120 |
+| `0x07f4` | `0x07f8` | riser | sequencer running, written by RISER's block on the main CPU |
 | `0x0800` | `0x1000` | OS | boot-time upload window; after boot 0x800..0xC00 is long-samples' runtime upload window (Synfact's: request +0x800, answer +0x818, data +0x820) |
 
 ## Section 3 free fill (`0x40339740–0x4033a000`)
@@ -190,8 +194,16 @@ Zero bytes are not free space: check that no code reads them (pointers, tables i
 | 535 | lfo3 | LFO3 page SPH (idspace, index 0x43) |
 | 536 | lfo3 | LFO3 page MODE (idspace, index 0x44) |
 | 537 | lfo3 | LFO3 page DEP (idspace, index 0x45) |
+| 538 | riser | RISER DROP (idspace, index 0x36) |
+| 539 | riser | RISER BARS (idspace, index 0x37) |
+| 540 | riser | RISER RISE (idspace, index 0x38) |
+| 541 | riser | RISER MODE (idspace, index 0x39) |
+| 542 | riser | RISER TRIG (idspace, index 0x3a) |
+| 543 | riser | RISER CHAR (idspace, index 0x3b) |
+| 544 | riser | RISER FILT (idspace, index 0x3c) |
+| 545 | riser | RISER GAP (idspace, index 0x3d) |
 
-Ids without a page often carry a MIDI CC or are aliases: clear the CC, check aliases. Ids above 504 do not exist. See [ui-parameters.md](ui-parameters.md#hidden-ids-used-by-the-mods).
+Ids without a page often carry a MIDI CC or are aliases: clear the CC, check aliases. Ids 505–568 exist only with [idspace](../mods/idspace). See [ui-parameters.md](ui-parameters.md#hidden-ids-used-by-the-mods).
 
 ## Pages
 

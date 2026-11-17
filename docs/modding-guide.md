@@ -122,6 +122,15 @@ A machine replaces a stock engine on CPU #2: [sy-fm4](../mods/sy-fm4) replaces S
 - Files: sounds made with the stock machine open with the new one. Make the default sound the same (sy-fm4: `ALGO` 0 = SY TONE) or say it in the README.
 - Test the UI side with `tests/syn_view.py`: the SRC view of a track with your machine in the main CPU emulator (pages, titles, drawing).
 
+**A machine of its own, without replacing one**: a type of machine 44 in the menu's CUSTOM section, through [custom-machines](../mods/custom-machines) (its README, "Writing a client"). The host owns the menu, the value texts and graphics of 497–504, the SYN pages and engine 11; a client gives a `cm_client_t` (main CPU) and a `cm_engine_t` first in its engine blob (voice CPU). 16 parameters: 8 machine words and 8 xparams indices. Example: [riser](../mods/riser), type 4.
+
+| Need | Where |
+|---|---|
+| Trig | `prep`: `*(int32_t *)(state + 0x38)` non-zero on the trig's block; the note is `pitch >> 16`. |
+| Tempo | Shared RAM `0x7F0`, BPM × 120 (SAMPLER's block writes it). |
+| Sequencer playing | Main CPU `0x4008B838()` (non-zero: playing); a mod sends it to the voice CPU itself (riser: `0x7F4`). |
+| No OS envelope | Do not call the Syntakt's DEC (`0x40003D42`) and VCA (`0x400045A0`) at the end of `render`: the sound is the engine's own for as long as it likes; AMP `VOL` and the FILTER page still act. |
+
 ## 8. Testing on the device
 
 - Keep a test build only when the emulator cannot answer (timing, analog parts). Measurements done so far: interrupt load with DTIM0 (`0xFC07000C`) at entry/exit; analog curves recorded through an audio interface (`tools/measure`).

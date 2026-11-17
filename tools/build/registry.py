@@ -295,8 +295,8 @@ def markdown() -> str:
     L += [f"| {', '.join(map(str, free_slots))} | **free** | |", "", "## Parameter ids", "",
           "| Id | Mod | Use |", "|---|---|---|"]
     L += [f"| {i} | {who} | {use} |" for i, (who, use) in sorted(IDS.items())]
-    L += ["", "Ids without a page often carry a MIDI CC or are aliases: clear the CC, check aliases. Ids above 504 do "
-          "not exist. "
+    L += ["", "Ids without a page often carry a MIDI CC or are aliases: clear the CC, check aliases. Ids 505–568 "
+          "exist only with [idspace](../mods/idspace). "
           "See [ui-parameters.md](ui-parameters.md#hidden-ids-used-by-the-mods).", "", "## Pages", "",
           "| Page | Mod | Use |", "|---|---|---|"]
     L += [f"| {p} | {who} | {use} |" for p, (who, use) in sorted(PAGES.items())]

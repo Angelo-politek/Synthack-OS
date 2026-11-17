@@ -1,6 +1,6 @@
 # custom-machines
 
-Machines added to the machine menu without replacing a stock one: they are **types** of machine 44, as SAMPLER's ONESHOT, WERP, REPITCH and SLICE. Types 0–3 are SAMPLER's; from type 4 they go in a **CUSTOM** section at the end of the menu. Used by [sampler](../sampler).
+Machines added to the machine menu without replacing a stock one: they are **types** of machine 44, as SAMPLER's ONESHOT, WERP, REPITCH and SLICE. Types 0–3 are SAMPLER's; from type 4 they go in a **CUSTOM** section at the end of the menu. Used by [sampler](../sampler) and [riser](../riser) (type 4).
 
 ## How it works
 
@@ -24,4 +24,4 @@ Machines added to the machine menu without replacing a stock one: they are **typ
 
 ## Test
 
-`tests/test_sampler.py` (menu, texts, pages and engine of the four types through the host).
+`tests/test_sampler.py` (menu, texts, pages and engine of the four types through the host); `tests/test_riser.py` (type 4: CUSTOM category, start values, pages, the engine reached through engine 11).

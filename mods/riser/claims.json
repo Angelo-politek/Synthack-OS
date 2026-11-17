@@ -1,0 +1,23 @@
+{
+  "modarea": [
+    ["0x2ec00", "0x31000", "RISER on the main CPU: descriptors, value texts, knob graphics, three SYN pages, the counter's display"]
+  ],
+  "engine": [
+    ["0x20600", "0x26000", "RISER voice engine (cm_engine_t first, cm_layout.ENGINE_CLIENTS) and its state"]
+  ],
+  "shared_ram": [
+    ["0x7c8", "0x7f0", "RISER counter, 5 B a voice (riser.h), written by the voice CPU"],
+    ["0x7f4", "0x7f8", "sequencer running, written by RISER's block on the main CPU"]
+  ],
+  "boot_slot": 6,
+  "ids": {
+    "538": "RISER DROP (idspace, index 0x36)",
+    "539": "RISER BARS (idspace, index 0x37)",
+    "540": "RISER RISE (idspace, index 0x38)",
+    "541": "RISER MODE (idspace, index 0x39)",
+    "542": "RISER TRIG (idspace, index 0x3a)",
+    "543": "RISER CHAR (idspace, index 0x3b)",
+    "544": "RISER FILT (idspace, index 0x3c)",
+    "545": "RISER GAP (idspace, index 0x3d)"
+  }
+}

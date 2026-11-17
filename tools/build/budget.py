@@ -75,6 +75,10 @@ AUDIO_CYCLES.update({"arp": 1300, "recorder": 1400, "poly": 2000})
 # sample-manager (2026-11-12): il gestore del mix con l'anteprima ferma, poche istruzioni e righe di codice in piu
 AUDIO_CYCLES["sample-manager"] = 450   # misurato +405 a riposo (2026-11-12)
 AUDIO_CPU["arp"] = 40
+# riser (2026-11-17): rs_block, lo stato del sequencer alla CPU #2 e il controllo del ridisegno (tests/test_riser.py);
+# il motore gira sulla CPU #2, solo sulle tracce RISER.
+AUDIO_CPU["riser"] = 40
+AUDIO_CYCLES["riser"] = 300
 AUDIO_CPU["modulation-skip"] = -5500
 
 SEC7_ROOM = 127_695

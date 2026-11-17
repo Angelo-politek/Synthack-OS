@@ -32,6 +32,13 @@
       "project": 0,
       "sec7": 0
     },
+    "custom-machines": {
+      "cpu": 0,
+      "modarea": 3072,
+      "kit": 0,
+      "project": 0,
+      "sec7": 372
+    },
     "dual-mono": {
       "cpu": 2400,
       "modarea": 2048,
@@ -151,6 +158,13 @@
       "project": 0,
       "sec7": 0
     },
+    "riser": {
+      "cpu": 300,
+      "modarea": 9216,
+      "kit": 0,
+      "project": 0,
+      "sec7": 8844
+    },
     "sample-manager": {
       "cpu": 450,
       "modarea": 10240,
@@ -163,7 +177,7 @@
       "modarea": 12288,
       "kit": 0,
       "project": 0,
-      "sec7": 13048
+      "sec7": 13060
     },
     "sfcore": {
       "cpu": 0,
