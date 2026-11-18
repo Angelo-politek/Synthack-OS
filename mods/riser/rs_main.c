@@ -68,7 +68,7 @@ static const par_t colour[8] = {
 #define XROW(id, lix, max, def, l, s) {0xFFFFFFFFu, lix, (lix == LIX_BARS || lix == LIX_RISE) ? 0x100u : 0u, max, def, 0, \
                                        0xFFFFFFFFu, 0xFFFFFFFFu, id, 0, l, group, s}
 __attribute__((used)) const desc_t rs_xrows[8] = {
-    XROW(ID_DROP, LIX_DROP, 0x200, 0, "Drop", "DROP"),
+    XROW(ID_DROP, LIX_DROP, 0x200, 0x100, "Drop", "DROP"),
     XROW(ID_BARS, LIX_BARS, 0x4000, 0x1000, "Phrase Bars", "BARS"),
     XROW(ID_RISE, LIX_RISE, 0x4000, 0x400, "Rise Bars", "RISE"),
     XROW(ID_MODE, LIX_MODE, 0x300, 0x100, "Riser Mode", "MODE"),
@@ -370,59 +370,70 @@ static void labels(void *bm, u32 page, const pos_t *p) {
     }
 }
 
-/* page 1/3: the counter */
+/* page 1/3: the counter, in words. Left the bar and beat; right "OF 16" and what comes next; under it the phrase,
+ * the riser's span over it. The last bar: the whole box inverted, "DROP IN" and the beats left, large. */
+static void text_c(void *bm, s32 x, s32 top, const char *s) {
+    SP_DRAW_TEXT(bm, SP_FONT, x, 58 - top, 1, 0, "XXXXXXXXXXXX", "%s", s);
+}
+
 static void counter(void *bm, s32 t) {
     pos_t p = pos_of(t);
     u32 knob_bars = (u32)clampi(value(t, LIX_BARS) >> 8, 1, 64), bars = p.run ? p.bars : knob_bars;
+    s32 mode = clampi(value(t, LIX_MODE) >> 8, 0, 3);
     char line[24], *b;
     sp_clear(bm, LEFT, TOP, 128, BOT + 1);
     if (!p.run) {
         int x = big(bm, LEFT + 2, TOP, DASH, 3, 1);
         x = big(bm, x, TOP, DOT, 3, 1);
         big(bm, x, TOP, DASH, 3, 1);
-        b = put_s(line, "/");
-        b = put_u(b, bars);
-        *b = 0;
-        text_at(bm, 66, TOP, line);
-        text_at(bm, 66, TOP + 7, p.aud ? "AUDITION" : "PLAY + TRIG");
-        text_at(bm, 66, TOP + 13, p.aud ? "" : "ON STEP 1");
+        text_at(bm, 64, TOP, p.aud ? "LISTENING" : "PRESS PLAY");
+        if (!p.aud)
+            text_at(bm, 64, TOP + 8, "TRIG STEP1");
         return;
     }
     u32 beat = p.s16 / 4;
-    if (bars >= 2 && p.bar == bars - 1) {               /* the last bar: 4 3 2 1 over the whole box */
-        fill(bm, LEFT, TOP, 127, BOT, 1);
-        big(bm, 62, TOP + 2, (int)(4 - beat), 3, 0);
+    int landing = p.state == RS_RISING || p.state == RS_GAP;
+    if (bars >= 2 && p.bar == bars - 1) {               /* the last bar: DROP IN 4 3 2 1 */
+        text_c(bm, 42, TOP + 3, landing ? "DROP" : "1.1");
+        text_c(bm, 42, TOP + 10, "IN");
+        big(bm, 66, TOP + 2, (int)(4 - beat), 3, 1);
         for (u32 k = 0; k < 4; k++)                     /* the beats still to come */
-            if (k > beat)
-                fill(bm, 24 + 7 * (int)k, BOT - 5, 27 + 7 * (int)k, BOT - 2, 0);
-        if (p.state == RS_RISING || p.state == RS_GAP)
-            fill(bm, 100, TOP + 4, 120, TOP + 6, 0);   /* a riser landing */
-        if (p.skip)
-            fill(bm, 100, BOT - 6, 120, BOT - 4, 0);
+            if (k >= beat)
+                fill(bm, 92 + 8 * (int)k, TOP + 7, 96 + 8 * (int)k, TOP + 11, 1);
+        invert(bm, LEFT, TOP, 127, BOT);
         return;
     }
     int x = big_num(bm, LEFT + 2, TOP, p.bar + 1, 3, 1);
     x = big(bm, x, TOP, DOT, 3, 1);
     big(bm, x, TOP, (int)beat + 1, 3, 1);
-    b = put_s(line, "/");
+    b = put_s(line, "OF ");
     b = put_u(b, bars);
-    if (knob_bars != bars) {
-        b = put_s(b, " >");
+    if (knob_bars != bars) {                            /* a new BARS waits for the next phrase */
+        b = put_s(b, ">");
         b = put_u(b, knob_bars);
     }
     *b = 0;
-    text_at(bm, 66, TOP, line);
-    b = put_s(line, "PH ");
-    b = put_u(b, p.phrase);
-    b = put_s(b, "  -");
-    b = put_u(b, bars - p.bar);
+    text_at(bm, 70, TOP, line);
+    b = line;
+    if (p.state == RS_RISING)
+        b = put_s(b, "RISING");
+    else if (p.state == RS_GAP)
+        b = put_s(b, "GAP");
+    else if (p.state == RS_DOWN)
+        b = put_s(b, "FALLING");
+    else if (p.skip)
+        b = put_s(b, "SKIP");
+    else if (p.start != RS_NO_START && p.start > p.bar) {
+        b = put_s(b, "RISE IN ");
+        b = put_u(b, p.start - p.bar);
+    } else if (mode == MODE_OFF || mode == MODE_DOWN)
+        b = put_s(b, "NO RISER");
+    else {
+        b = put_s(b, "DROP IN ");
+        b = put_u(b, bars - p.bar);
+    }
     *b = 0;
-    text_at(bm, 66, TOP + 7, line);
-    static const char *const states[6] = {"", "WAIT", "RISE", "GAP", "DOWN", ""};
-    if (p.state < 6 && states[p.state][0])
-        text_at(bm, 106, TOP, states[p.state]);
-    for (u32 k = 0; k < 4; k++)                         /* the beats (after the texts: they clear their box) */
-        fill(bm, 106 + 5 * (int)k, TOP + 9, 108 + 5 * (int)k, TOP + 11, k <= beat);
+    text_at(bm, 70, TOP + 8, line);
     /* the phrase: a bar of two rows, the bar lines cut into it; the riser's span over it */
     u32 total = bars * 16, now = p.bar * 16 + p.s16;
     int fill_to = LEFT + (int)(now * 111 / total);
@@ -441,9 +452,9 @@ static void counter(void *bm, s32 t) {
         sp_hline(bm, LEFT + (int)(p.start * 16 * 111 / total), 127, BOT - 2, 1);
 }
 
-/* page 3/3: around the downbeat, as the engine shapes it: the riser's level along CURV with GATE's holes, the sweep
- * (FROM to TO) dashed over it, GAP hatched, DROP's mark, then the tail or the downlifter; bar lines below, and where
- * the counter is */
+/* page 3/3: the riser's volume in time, as the engine shapes it: rising along CURV with GATE's holes, GAP hatched,
+ * the drop on the downbeat, then the tail or the downlifter. Under it what each part is: "4 BARS", the drop's name,
+ * "TAIL" or "DOWN". The counter's place inverted over it. */
 static s32 shape(s32 p, s32 curve) {
     s32 p2 = (p * p) >> 15, p3 = (p2 * p) >> 15, sq = (p * (65536 - p)) >> 15;
     if (curve < 64)
@@ -452,6 +463,7 @@ static s32 shape(s32 p, s32 curve) {
 }
 
 static void motion(void *bm, s32 t) {
+    static const char *const drops[3] = {"STOP", "HIT", "BOOM"};
     s32 ch = clampi(value(t, LIX_CHAR) >> 8, 0, CH_N - 1), mode = clampi(value(t, LIX_MODE) >> 8, 0, 3);
     s32 gap = clampi(value(t, LIX_GAP) >> 8, 0, GAP_N - 1), drop = clampi(value(t, LIX_DROP) >> 8, 0, 2);
     s32 bars = clampi(value(t, LIX_BARS) >> 8, 1, 64), rise = clampi(value(t, LIX_RISE) >> 8, 1, 64);
@@ -459,19 +471,19 @@ static void motion(void *bm, s32 t) {
     s32 knob = (value(t, LIX_GATE) >> 8) - 64, gate = clampi(a->gate + 2 * knob, 0, 127);
     s32 tail = clampi(a->tail + (value(t, LIX_TAIL) >> 8) - 64, 0, 127);
     s32 curve = clampi(a->curve + (value(t, LIX_CURV) >> 8) - 64, 0, 127);
-    s32 from = a->from + (((value(t, LIX_FROM) >> 8) - 64) * 3) / 4, to = a->to + (((value(t, LIX_TO) >> 8) - 64) * 3) / 4;
-    s32 r16 = (rise > bars ? bars : rise) * 16;
+    s32 rb = rise > bars ? bars : rise, r16 = rb * 16;
     int riser = mode == MODE_RISE || mode == MODE_RD, down = mode == MODE_DOWN || mode == MODE_RD;
-    s32 pre = riser ? r16 : 4, post = down ? (mode == MODE_RD ? r16 : r16) : 8, w16 = pre + post;
-    int width = 127 - LEFT, drop_x = LEFT + (int)(pre * width / w16), top = TOP + 1, base = BOT - 2, h = base - top;
+    s32 pre = riser ? r16 : 8, post = down ? r16 : 16, w16 = pre + post;
+    int width = 127 - LEFT, drop_x = LEFT + (int)(pre * width / w16), top = TOP, base = BOT - 7, h = base - top;
     int gap_x = drop_x - (int)(rs_gap16[gap] * width / w16);
+    char line[12], *b;
     sp_clear(bm, LEFT, TOP, 128, BOT + 1);
-    for (s32 k16 = -pre; k16 <= post; k16 += 16) {      /* bar lines */
+    sp_hline(bm, LEFT, 127, base + 1, 1);              /* the time line, a tick on each bar */
+    for (s32 k16 = -pre; k16 <= post; k16 += 16) {
         int xb = drop_x + (int)(k16 * width / w16);
         if (xb >= LEFT && xb <= 127)
-            sp_vline(bm, xb, base + 1, BOT, 1);
+            sp_px(bm, xb, base + 2, 1);
     }
-    sp_hline(bm, LEFT, 127, base + 1, 2);
     if (riser) {
         for (int x = LEFT; x < gap_x; x++) {
             s32 p = (x - LEFT) * 32768 / (gap_x - LEFT > 0 ? gap_x - LEFT : 1), lev = shape(p, curve);
@@ -481,43 +493,31 @@ static void motion(void *bm, s32 t) {
             /* GATE: the 16th grid under the riser, holes where it closes (period 4, 2, 1, 1/2 of a 16th) */
             s32 pos16x8 = (x - LEFT) * pre * 8 / (drop_x - LEFT), q = (p * 4) >> 15, per8 = 32 >> (q > 3 ? 3 : q);
             int closed = gate > 40 && (pos16x8 % per8) >= per8 / 2;
-            if (!closed)
-                sp_vline(bm, x, y, base, 2);
-            sp_px(bm, x, y, 1);
-            s32 sw = from + ((to - from) * shape(p, curve) >> 15);    /* the sweep, -48..+84 semitones */
-            if (x % 3 == 0)
-                sp_px(bm, x, base - (int)((sw + 48) * h / 132), 1);
+            if (closed)
+                sp_px(bm, x, y, 1);
+            else
+                sp_vline(bm, x, y, base, 1);
         }
         for (int x = gap_x; x < drop_x; x++)            /* GAP */
             for (int y = top; y <= base; y += 2)
                 sp_px(bm, x, y + (x & 1), 1);
+        b = put_u(line, (u32)rb);
+        b = put_s(b, rb == 1 ? " BAR" : " BARS");
+        *b = 0;
+        text_c(bm, LEFT + (drop_x - LEFT) / 2, BOT - 5, line);
     }
-    sp_vline(bm, drop_x, TOP, base, 1);                 /* the downbeat, DROP's mark */
-    if (drop == DROP_STOP) {
-        sp_hline(bm, drop_x - 2, drop_x + 2, TOP, 1);
-    } else if (drop == DROP_HIT) {
-        for (int k = 1; k <= 3; k++) {
-            sp_px(bm, drop_x + k, TOP + 3 - k, 1);
-            sp_px(bm, drop_x + k, TOP + 3, 1);
-            sp_px(bm, drop_x + k, TOP + 3 + k, 1);
-        }
-    } else {
-        static const int8_t ring[8][2] = {{0, -2}, {1, -2}, {2, -1}, {2, 0}, {1, 1}, {0, 1}, {-1, 0}, {-1, -1}};
-        for (int k = 0; k < 8; k++)
-            sp_px(bm, drop_x + 3 + ring[k][0], TOP + 3 + ring[k][1], 1);
-    }
+    sp_vline(bm, drop_x, TOP, base + 2, 1);             /* the downbeat */
     if (down) {
         for (int x = drop_x + 1; x <= 127; x++) {
             s32 p = (x - drop_x) * 32768 / (127 - drop_x), lev = 32768 - shape(p, curve);
-            sp_px(bm, x, base - (int)(lev * h >> 15), 1);
-            if (x % 3 == 0)
-                sp_px(bm, x, base - (int)((to + ((from - to) * shape(p, curve) >> 15) + 48) * h / 132), 1);
+            sp_vline(bm, x, base - (int)(lev * h >> 15), base, 1);
         }
     } else {
         int len = 2 + (int)tail * (127 - drop_x) / 127;  /* the tail */
         for (int x = drop_x + 1; x <= 127 && x <= drop_x + len; x++)
-            sp_px(bm, x, base - h * (drop_x + len - x) * (drop_x + len - x) / (len * len), 1);
+            sp_vline(bm, x, base - h * (drop_x + len - x) * (drop_x + len - x) / (len * len), base, 1);
     }
+    text_c(bm, drop_x + (127 - drop_x) / 2 + 2, BOT - 5, down ? "DOWN" : drops[drop]);
     pos_t ps = pos_of(t);                               /* where the counter is */
     if (ps.run) {
         s32 now = (s32)(ps.bar * 16 + ps.s16), left16 = (s32)ps.bars * 16 - now, at = 9999;
@@ -527,8 +527,8 @@ static void motion(void *bm, s32 t) {
             at = now;
         if (at != 9999) {
             int xp = drop_x + (int)(at * width / w16);
-            for (int y = TOP; y <= BOT; y += 2)
-                sp_px(bm, xp, y, 1);
+            for (int y = TOP; y <= base; y++)
+                sp_px(bm, xp, y, !px_get(bm, xp, y));
         }
     }
 }

@@ -309,6 +309,8 @@ static void begin(voice_t *v, int vi) {
     v->sub = 0;
     v->skip = v->rset = 0;
     v->want_bars = v->cur.bars;
+    if (v->cur.mode != MODE_OFF)                        /* play with a trig on step 1: the drop, as on any downbeat */
+        fire_drop(v, vi, &v->cur);
     phrase_begins(v, vi, 1);
 }
 

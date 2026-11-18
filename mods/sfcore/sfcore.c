@@ -15,7 +15,7 @@
 typedef unsigned int u32;typedef unsigned short u16;typedef unsigned char u8;
 
 #define SLOTS 8u
-#define CAP 8u                                  /* entries per event list, the terminating zero included */
+#define CAP 16u                                 /* entries per event list, the terminating zero included */
 extern const struct st_smz_module *const sfcore_modules[SLOTS];  /* registry: SFCORE_TABLE */
 
 /* ---- event lists, read by the adapters (adapters.S). Zero-terminated. */

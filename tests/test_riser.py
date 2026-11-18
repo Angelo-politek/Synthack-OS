@@ -242,6 +242,16 @@ def test_drop_boom_and_stop():
         assert (rms(r.run(200)) > 0.02 * 2 ** 31) == sounds, drop
 
 
+
+def test_play_starts_with_the_drop():
+    """Play con il trig sullo step 1: il drop subito, come su ogni battere; MODE OFF e STOP no."""
+    for drop, mode, sounds in ((HIT, RISE, True), (BOOM, DOWN, True), (HIT, OFF, False), (STOP, RISE, False)):
+        r = Riser()
+        out = r.block(hit=True, bars=4, rise=1, drop=drop, mode=mode)
+        out += sum((r.block() for _ in range(20)), [])
+        assert r.at() == (1, 0, 0)
+        assert (loud(out) if mode != DOWN else rms(out) > 0.02 * 2 ** 31) == sounds, (drop, mode)
+
 def test_rise_and_down():
     r = Riser()
     r.block(hit=True, bars=2, rise=1, mode=RD)
@@ -448,7 +458,7 @@ def test_machine_menu_and_start_values():
     w = lambda lix, n=1: list(struct.unpack(f">{n}H", u.uc.mem_read(data + 20 + 2 * lix, 2 * n)))   # noqa: E731
     assert u.uc.mem_read(data + 162, 1)[0] == 44 and w(0x1A) == [4 << 8]
     assert w(0x12, 8) == [0x4000] * 8
-    assert w(0x36, 8) == [0, 0x1000, 0x400, 0x100, 0, 0, 0, 0]    # DROP BARS 16 RISE 4 MODE RISE SYNC CHAR FILT GAP
+    assert w(0x36, 8) == [0x100, 0x1000, 0x400, 0x100, 0, 0, 0, 0]    # DROP HIT BARS 16 RISE 4 MODE RISE SYNC CHAR FILT GAP
     assert u.call(u.sym["cm_menu_cursor_value"], [44]) == 49
     assert u.call(0x4002_5594, [snd, 45, trk, 0]) & 0xFF          # di nuovo SAMPLER: ONESHOT
     assert w(0x1A) == [0]
@@ -607,3 +617,29 @@ def test_main_cpu_cost_per_block():
     assert 0 < n[0] <= budget.AUDIO_CPU["riser"], n[0]
     ui.call(ui.sym["cm_block"], [0])
     assert struct.unpack(">I", ui.uc.mem_read(SHARED + 0x7F4, 4))[0] == 0   # sequencer fermo
+
+
+@needs_stock
+def test_full_build_binds_riser_and_routes_knobs_a_to_d():
+    """La seconda prova: nella build intera le liste di sfcore erano piene e il modulo 7 non era legato (stato 4),
+    quindi niente A-D, niente contatore piccolo, niente ridisegni. Ora: tutti legati, e A-D attraverso core_enc."""
+    from syn_view import SynView
+    import screens
+    v = SynView(screens.with_deps(["modulation-skip", "about", "recorder", "lfo3", "arp", "poly", "sample-manager",
+                                   "riser"]), machine=44)
+    ui = v.ui
+    ctrl = 0x4FE0_4000
+    ui.uc.mem_write(ctrl, bytes(0x40))
+    ui.call(ui.sym["core_tick"], [ctrl])
+    st = struct.unpack(">8I", ui.uc.mem_read(ui.sym["sfcore_status"], 32))
+    assert st == (1,) * 8, st
+    v.set_value(0, 0x1A, 4 << 8)
+    v.page(0)
+    v.frame()
+    ui.call(ui.sym["rs_overlay"], [screens.BM, 0])
+    ev = 0x4FE0_2800
+    for n in (1, 2, 3, 4):
+        ui.uc.mem_write(ev, bytes(32))
+        ui.put(ev + 12, ">ii", n, 1)
+        assert ui.call(ui.sym["core_enc"], [0x4FE0_6000, ev]) == 1, n
+    assert bytes(ui.uc.mem_read(SHARED + 0x6E0, 3)) == bytes([0x11, 0x10, 0x01])

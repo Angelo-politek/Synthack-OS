@@ -20,7 +20,7 @@ Not yet, with their first user:
 - PAGE_SYNC/NAV/LAYOUT/BEGIN/END/GUARD and the parameter-provider metadata lookups: LFO3, POLY.
 - Sound lifecycle (`SOUND_META`) and pattern locks: `xstore`.
 
-A module that subscribes to an event or context sfcore does not have is not bound (`sfcore_status` = 3).
+A module that subscribes to an event or context sfcore does not have is not bound (`sfcore_status` = 3); nor one that finds a list full (15 subscribers an event, `sfcore_status` = 4).
 
 ## Adapters
 

@@ -5,7 +5,7 @@
 ## Use
 
 1. Pick **RISER** at the end of the machine menu of a digital track (CUSTOM section).
-2. Put one trig on step 1. Press play: the counter starts at 1.1 and counts phrases of `BARS` bars.
+2. Put one trig on step 1. Press play: the counter starts at 1.1 with the drop (`DROP`, `HIT` to start) and counts phrases of `BARS` bars.
 3. Every phrase ends with a riser of `RISE` bars, with the sound of the last trig before it. P-lock that trig (with trig conditions, a different riser each time); `MODE OFF` on it skips that phrase.
 4. Part mute silences the track; the counter goes on. Stop: the counter stops. With the sequencer stopped a trig plays one riser to hear it (audition), and the counter stays as it is.
 
@@ -44,9 +44,9 @@
 
 ## Counter
 
-- **Page 1**: `BAR.BEAT` large; `/BARS` (`>8`: a new `BARS` waiting for the next phrase); `PH` phrase number, bars left; the state (`WAIT` `RISE` `GAP` `DOWN`); the beats; the phrase as a bar with the riser's span over it. In the last bar the box turns into a 4-3-2-1 countdown. Stopped: `--.-`.
+- **Page 1**: `BAR.BEAT` large; `OF 16` (`OF 16>8`: a new `BARS` waiting for the next phrase); what comes: `RISE IN 3` (bars), `RISING`, `GAP`, `FALLING`, `SKIP`, `NO RISER`; the phrase as a bar with the riser's span over it. The last bar: the box inverted, `DROP IN` 4-3-2-1 with the beats left (`1.1 IN` with no riser landing). Stopped: `--.-` `PRESS PLAY` `TRIG STEP1`.
 - **Every other screen**: `BAR.BEAT` in the top right corner with the phrase under it; in the last bar a larger box flashing on each beat with 4-3-2-1. The first RISER track that is counting. Hidden on page 1 and with `SHOW` off.
-- **Page 3**: the riser's level along `CURV` with `GATE`'s holes, the sweep dashed over it, `GAP` hatched, `DROP`'s mark, the tail or the downlifter, the bar lines, and where the counter is.
+- **Page 3**: the riser's volume in time up to the downbeat (the vertical line): its shape is `CURV` (and the archetype), `GATE` cuts holes in it, `GAP` hatched; after the downbeat the tail (`TAIL`) or the downlifter. Under it `4 BARS` (`RISE`) and the drop's name. A bar tick every bar; the counter's place inverted.
 
 | Case | Does |
 |---|---|
