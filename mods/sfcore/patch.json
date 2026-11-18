@@ -259,7 +259,7 @@
       "len": 8,
       "expect_sha256": "63a876bc6c0ed56432f0f5622c06612d8ca483bfda9bbeebabb6a4e3aac1067d",
       "hex": "4ef9444ffd0a4e71",
-      "what": "MACHINE_ALLOWED (dopo sampler)",
+      "what": "MACHINE_ALLOWED (dopo custom-machines)",
       "service": "sfcore:native"
     },
     {

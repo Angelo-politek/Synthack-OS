@@ -4,11 +4,11 @@
   "requires": [
     "modarea"
   ],
-  "description": "Memoria delle mod salvata con il progetto: 420 byte a ps_data (RAM), nell'area riservata delle impostazioni del progetto nel file.",
+  "description": "Memoria delle mod salvata con il progetto: 424 byte a ps_data (RAM), nell'area riservata delle impostazioni del progetto nel file.",
   "generated_by": "mods/projstore/make_patch.py",
   "layout": {
     "data": "0x4453c8d0",
-    "size": 420
+    "size": 424
   },
   "symbols": {
     "ps_wr": "0x444eb8d0",
@@ -21,7 +21,7 @@
       "addr": "0X40350000",
       "len": 210,
       "append": true,
-      "hex": "2f2f000c2f2f000c2f2f000c61364fef000c4a00672c206f000441e80228725310c1724810c1720110c1726910c143f94453c8d0223c000001a310d953816cfa70014e754feffff448d70c044ef9400a913c2f2f00082f2f00086168508f4a0067602f002f02206f001041e8022843f94453c8d070037400e18a141853806cf82002e0880c800053480166260282000000ff671e0c82000000696216e58a223c000001a4928212d8538266fa4a81670e6006223c000001a44219538166fa241f201f4e754feffff048d70c0c4ef9400a84f8",
+      "hex": "2f2f000c2f2f000c2f2f000c61364fef000c4a00672c206f000441e80228725310c1724810c1720110c1726a10c143f94453c8d0223c000001a710d953816cfa70014e754feffff448d70c044ef9400a913c2f2f00082f2f00086168508f4a0067602f002f02206f001041e8022843f94453c8d070037400e18a141853806cf82002e0880c800053480166260282000000ff671e0c820000006a6216e58a223c000001a8928212d8538266fa4a81670e6006223c000001a84219538166fa241f201f4e754feffff048d70c0c4ef9400a84f8",
       "ram": "0x444eb8d0",
       "what": "(area mod) projstore.S"
     },

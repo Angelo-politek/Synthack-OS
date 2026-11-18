@@ -172,9 +172,10 @@ PAGES = {25: ("fx3", "REVERB page 2 (was OB8)"), 37: ("dual-mono", "IN R in the 
 #   "pages":      {"39": "..."}                                    pagine
 #   "vparams":    {"19": 540}                                      posto di vparams -> id
 #   "destx":      [20, 21]                                         voci in piu' del menu DEST degli LFO
+#   "sfcore_slot": 7                                               posto nella tabella dei moduli di sfcore
 COMMUNITY = (0x2A000, 0x32000)
 COMMUNITY_RAM = (0x5C000, 0x7FFF0)
-CLAIM_KEYS = {"modarea", "engine", "shared_ram", "boot_slot", "ids", "pages", "vparams", "destx"}
+CLAIM_KEYS = {"modarea", "engine", "shared_ram", "boot_slot", "ids", "pages", "vparams", "destx", "sfcore_slot"}
 
 
 class ClaimError(ValueError):
@@ -218,6 +219,10 @@ def merge_claims(claims: dict[str, dict]) -> None:
         ranges(SHARED_RAM, c.get("shared_ram", []), who, "shared RAM")
         if "boot_slot" in c:
             take(BOOT_SLOTS, int(c["boot_slot"]), who, who, "boot slot")
+        if "sfcore_slot" in c:
+            if not 0 <= int(c["sfcore_slot"]) < SFCORE_N:
+                raise ClaimError(f"{who}: sfcore slot {c['sfcore_slot']} outside 0..{SFCORE_N - 1}")
+            take(SFCORE_SLOTS, int(c["sfcore_slot"]), who, who, "sfcore slot")
         for pid, use in c.get("ids", {}).items():
             take(IDS, int(pid), (who, use), who, "parameter id")
         for page, use in c.get("pages", {}).items():

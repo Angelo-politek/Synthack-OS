@@ -18,6 +18,7 @@ import engine_layout as E  # noqa: E402
 import idspace_layout as IDL  # noqa: E402
 import modarea_layout as M  # noqa: E402
 import modkit  # noqa: E402
+import projstore_layout as PS  # noqa: E402
 import registry  # noqa: E402
 import synpages_layout as SP  # noqa: E402
 
@@ -36,9 +37,12 @@ def main() -> None:
     m = modkit.Mod(__file__)
     lo, hi = m.space(0)
     code = m.compile(["rs_main.c"], base=M.RAM + lo, end=M.RAM + hi, bss=True, headers=HEADERS,
-                     defs={"CM_TABLE": cm_layout.TABLE, "SP_TABLE": SP.TABLE, "DESC": IDL.TABLE, "IDS_OBJ": IDL.OBJ})
+                     defs={"CM_TABLE": cm_layout.TABLE, "SP_TABLE": SP.TABLE, "DESC": IDL.TABLE, "IDS_OBJ": IDL.OBJ,
+                           "PS_SHOW": PS.DATA + PS.PARTS["riser"][0]})
     m.area(code, "rs_main.c: RISER sulla CPU principale (cliente di custom-machines, tipo 4)")
     m.boot(code["rs_boot"], "rs_boot (RISER: tipo 4 di custom-machines)")
+    slot = next(s for s, who in registry.SFCORE_SLOTS.items() if who == m.name)
+    m.word(registry.SFCORE_TABLE + 4 * slot, code["rs_module"], f"tabella dei moduli di sfcore, posto {slot}: rs_module")
     rows = code["rs_xrows"] - code.base
     for k, i in enumerate(XIDS):
         rec = code.blob[rows + 52 * k:rows + 52 * (k + 1)]
@@ -60,10 +64,11 @@ def main() -> None:
                       "hex": eng.blob.hex(), "ram": f"{E.RAM + elo:#010x}",
                       "what": "(area motori) RISER sulla CPU #2 (cm_engine_t in testa)"})
     m.write(
-        description="RISER: un contabattute nella pagina SYN e riser, downlifter e drop di rumore e tono che cadono "
-                    "sul battere della frase; un trig lo avvia (RESTART) o arma un riser (ARM), i p-lock del trig ne "
-                    "tengono il suono. Tipo 4 di custom-machines, sezione CUSTOM.",
-        requires=["modarea", "modarea7", "syn-pages", "xparams", "idspace", "custom-machines", "sampler"],
+        description="RISER: un contabattute nella pagina SYN (e piccolo su ogni schermata) e un riser a ogni frase, "
+                    "di rumore e tono, che cade sul battere; un trig sullo step 1 tiene il tempo, i suoi p-lock il "
+                    "suono; azioni dal vivo su A-D. Tipo 4 di custom-machines, sezione CUSTOM; modulo 7 di sfcore.",
+        requires=["modarea", "modarea7", "syn-pages", "xparams", "idspace", "custom-machines", "sampler", "sfcore",
+                  "projstore"],
         symbols={k: v for k, v in code.items() if k.startswith("rs_")} | {k: v for k, v in eng.items() if k.startswith("rs_")})
     print(f"CPU #1: {len(code.blob)} B (fine con il BSS {code.get('_end', 0) - code.base:#x}); "
           f"CPU #2: {len(eng.blob)} B (con il BSS {eng.get('_end', 0) - eng.base:#x})")

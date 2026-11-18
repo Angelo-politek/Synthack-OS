@@ -10,7 +10,8 @@ import modarea_layout
 
 OFFSET = 0x7000                         # nell'area mod: codice
 DATA_OFFSET = 0x58000                   # nell'area mod: i byte salvati (registry.MODAREA)
-SIZE = 420                              # byte salvati (multiplo di 4, al piu' 468: fino a +0x3FF del blocco)
+SIZE = 424                              # byte salvati (multiplo di 4, al piu' 468: fino a +0x3FF del blocco)
 PARTS = {"long-samples": (0, 132),       # nome della mod -> (offset nei dati, lunghezza): lista dei campioni del progetto
-         "arp": (132, 288)}              # impostazioni dell'arpeggiatore, 24 byte per traccia audio
+         "arp": (132, 288),              # impostazioni dell'arpeggiatore, 24 byte per traccia audio
+         "riser": (420, 4)}              # RISER: +0 il contatore piccolo nascosto (0 = mostrato)
 DATA = modarea_layout.RAM + DATA_OFFSET

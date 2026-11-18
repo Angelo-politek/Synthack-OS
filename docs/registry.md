@@ -49,9 +49,9 @@ Generated from `tools/build/registry.py` (`python tools/build/registry.py`); `te
 
 Boot list (`+0x7400`, 8 pointers called after unpacking): slot 0 sy-fm4, slot 1 sampler, slot 2 xparams, slot 3 sfcore, slot 4 idspace, slot 5 custom-machines, slot 6 riser.
 
-sfcore module table (`+0x1b000`, 8 pointers, initialized in this order): slot 0 modulation-skip, slot 1 about, slot 2 recorder, slot 3 lfo3, slot 4 arp, slot 5 poly, slot 6 sample-manager.
+sfcore module table (`+0x1b000`, 8 pointers, initialized in this order): slot 0 modulation-skip, slot 1 about, slot 2 recorder, slot 3 lfo3, slot 4 arp, slot 5 poly, slot 6 sample-manager, slot 7 riser.
 
-New mods claim in `mods/<name>/claims.json` (keys: `boot_slot`, `destx`, `engine`, `ids`, `modarea`, `pages`, `shared_ram`, `vparams`), inside the free zones marked for new mods. `python tools/new_mod.py <name>` writes it.
+New mods claim in `mods/<name>/claims.json` (keys: `boot_slot`, `destx`, `engine`, `ids`, `modarea`, `pages`, `sfcore_slot`, `shared_ram`, `vparams`), inside the free zones marked for new mods. `python tools/new_mod.py <name>` writes it.
 
 ## SRAM (CPU #1, internal: never a cache miss)
 
@@ -83,6 +83,7 @@ Free tails that the stock boot zeroes: `0x80007330–0x80008000`, `0x8000f860–
 | `0x01b0` | `0x05b0` | OS | voice output: 8 x 32 x int32 back to CPU #1 |
 | `0x05b0` | `0x0630` | sampler | waveform: request +0x5B0, slot +0x5B4, columns done +0x5B6, length +0x5B8, address +0x5BC, 112 peaks +0x5C0 |
 | `0x0640` | `0x06e0` | xparams | machine words, logical indices 0x11..0x1a of each digital track as set (locks applied, not smoothed), 20 B a track |
+| `0x06e0` | `0x0700` | riser | RISER live actions, 4 B a voice (riser.h), written by the main CPU |
 | `0x0700` | `0x0780` | xparams | logical indices 0x36..0x3d of each digital track, locks applied (sy-fm4 pages 2/3 and 3/3, sampler knob H) |
 | `0x0780` | `0x07c8` | long-samples | the project's list of long samples: 'LSM1' +0x780, count +0x784, 64 positions +0x788 (index in the CPU #2 table, 0xFF = empty), read by the SAMPLER engine |
 | `0x07c8` | `0x07f0` | riser | RISER counter, 5 B a voice (riser.h), written by the voice CPU |
@@ -198,7 +199,7 @@ Zero bytes are not free space: check that no code reads them (pointers, tables i
 | 539 | riser | RISER BARS (idspace, index 0x37) |
 | 540 | riser | RISER RISE (idspace, index 0x38) |
 | 541 | riser | RISER MODE (idspace, index 0x39) |
-| 542 | riser | RISER TRIG (idspace, index 0x3a) |
+| 542 | riser | RISER SYNC (idspace, index 0x3a) |
 | 543 | riser | RISER CHAR (idspace, index 0x3b) |
 | 544 | riser | RISER FILT (idspace, index 0x3c) |
 | 545 | riser | RISER GAP (idspace, index 0x3d) |
@@ -221,3 +222,4 @@ Ids without a page often carry a MIDI CC or are aliases: clear the CC, check ali
 | kitstore | fx3 | block 1 word 0 |
 | projstore | long-samples | 0–132 |
 | projstore | arp | 132–420 |
+| projstore | riser | 420–424 |

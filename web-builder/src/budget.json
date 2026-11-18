@@ -3,7 +3,7 @@
     "cpu": 10000,
     "modarea": 524272,
     "kit": 36,
-    "project": 420,
+    "project": 424,
     "sec7": 127695
   },
   "audio": {
@@ -162,8 +162,8 @@
       "cpu": 300,
       "modarea": 9216,
       "kit": 0,
-      "project": 0,
-      "sec7": 8844
+      "project": 4,
+      "sec7": 10380
     },
     "sample-manager": {
       "cpu": 450,

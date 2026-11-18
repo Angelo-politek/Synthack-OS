@@ -1,17 +1,22 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * RISER on the voice CPU (OS 1.42): a bar counter started by a trig, and risers, downlifters and drops of noise and
- * tone placed on it. Type 4 of mods/custom-machines: its engine 11 dispatcher calls rs_prep and rs_render for the
- * voices whose sound is a RISER (rs_entries.S, first in the blob).
+ * RISER on the voice CPU (OS 1.42): a bar counter kept in time by one trig a phrase, and a riser (or a downlifter)
+ * in every phrase, landing on the next downbeat. Type 4 of mods/custom-machines: its engine 11 dispatcher calls
+ * rs_prep and rs_render for the voices whose sound is a RISER (rs_entries.S, first in the blob).
  *
- * The counter: one trig starts it, then it counts 16ths from the tempo (shared RAM 0x7F0, BPM x 120, from SAMPLER's
- * block), samples x tempo at a time: 86 400 000 per 16th, exact at any tempo, no drift. A phrase is BARS bars; a new
- * BARS counts from the next phrase. It stops with the sequencer (RS_RUN_OFF, from the main CPU) and goes on through
- * mutes (the mix mutes the track, the engine runs).
+ * Time: each voice counts 16ths from the tempo (shared RAM 0x7F0, BPM x 120, from SAMPLER's block), samples x tempo
+ * at a time: 86 400 000 per 16th, exact at any tempo, no drift. The 16ths run always (abs16: an audition needs them
+ * with the sequencer stopped); the counter (step in the phrase, phrase) only while it runs. It stops with the
+ * sequencer (RS_RUN_OFF, from the main CPU) and goes on through mutes (the mix mutes the track, the engine runs).
  *
- * A riser ends on a phrase's downbeat: ARM schedules it RISE bars before it (late: from the next 16th, shorter),
- * LOOP every phrase. GAP silences its last 16ths, DROP plays at the downbeat, R+D and DOWN run a downlifter from it.
- * The trig's form (BARS RISE MODE TRIG CHAR FILT GAP DROP, xparams) is kept from the trig that armed it; the colour
- * knobs are read every block.
+ * The trig (step 1, sequencer running): starts the counter at 1.1; then, SYNC BAR, moves it to the nearest bar line
+ * (a pattern shorter than the phrase sends one a bar) and the phrase goes on; SYNC PHRS makes it phrase 1. Its
+ * p-locks are the form (BARS RISE MODE SYNC CHAR FILT GAP DROP, xparams) of the next riser, which starts RISE bars
+ * before the phrase's end and lands on the downbeat: GAP silences its last 16ths, DROP plays on the downbeat. DOWN
+ * runs a downlifter from each downbeat, R+D one after each riser; OFF no riser. The colour knobs are read every block.
+ * A trig with the sequencer stopped is an audition: a riser of RISE bars from now, the counter untouched.
+ *
+ * Live actions from the main CPU (knobs A-D, shared RAM 0x6E0, riser.h): SKIP the next riser, a riser NOW (shorter,
+ * to the next downbeat), RSET (phrase 1 at the next bar line), NUDGE by bars, AUD (an audition).
  *
  * Sound: white noise and a tone (triangle, saw or square) mixed, through a state-variable filter (LP, BP, HP) or a
  * comb; the sweep moves pitch and cutoff together, from FROM to TO along CURV; resonance rises with it; GATE chops on
@@ -33,22 +38,25 @@ typedef uint32_t u32;
 #define SEQ_RUNNING (*(volatile const u32 *)RS_RUN_OFF)
 #define XPAR(v, lix) (*(volatile const int16_t *)(0x700 + (v) * 16 + 2 * ((lix) - 0x36)))
 #define POS(v) ((volatile uint8_t *)(RS_POS_OFF + RS_POS_SIZE * (v)))
+#define ACT(v) ((volatile const uint8_t *)(RS_ACT_OFF + RS_ACT_SIZE * (v)))
 #define SIX 86400000u                   /* one 16th, in samples x tempo (BPM x 120) */
 #define COMB_N 512
 #define LIM (1 << 18)
 
 typedef struct {
-    uint8_t mode, ch, filt, drop, rise, gap, trig, bars;
+    uint8_t mode, ch, filt, drop, rise, gap, sync, bars;
     s32 note;
 } form_t;
 
 typedef struct {
     /* counter */
-    uint8_t run, preview, want_bars, bars;
-    u32 sub, abs16, step, phrase;
-    form_t cur, snd, nxt, dform;
+    uint8_t run, aud, want_bars, bars;
+    uint8_t skip, rset, down_mode, seen_ok;
+    u32 sub, abs16, step, phrase, armed_for;
+    form_t cur, snd;
+    uint8_t seen[4];                    /* the actions as last seen (ACT) */
     /* events */
-    uint8_t ev, armed_next, down_armed, down;
+    uint8_t ev, down;
     u32 ev_start, ev_end, ev_db, d_start, d_len;
     /* the sweep's sound */
     uint8_t sw_on, releasing, last_down, hold_n;
@@ -113,7 +121,7 @@ static void read_form(int vi, form_t *f, s32 note) {
     f->bars = (uint8_t)clamp(XPAR(vi, LIX_BARS) >> 8, 1, 64);
     f->rise = (uint8_t)clamp(XPAR(vi, LIX_RISE) >> 8, 1, 64);
     f->mode = (uint8_t)clamp(XPAR(vi, LIX_MODE) >> 8, 0, 3);
-    f->trig = (uint8_t)clamp(XPAR(vi, LIX_TRIG) >> 8, 0, 1);
+    f->sync = (uint8_t)clamp(XPAR(vi, LIX_SYNC) >> 8, 0, 1);
     f->ch = (uint8_t)clamp(XPAR(vi, LIX_CHAR) >> 8, 0, CH_N - 1);
     f->filt = (uint8_t)clamp(XPAR(vi, LIX_FILT) >> 8, 0, 4);
     f->gap = (uint8_t)clamp(XPAR(vi, LIX_GAP) >> 8, 0, GAP_N - 1);
@@ -180,26 +188,23 @@ static void fire_drop(voice_t *v, int vi, const form_t *f) {
     }
 }
 
-static void start_down(voice_t *v, const form_t *f) {
+static void start_down(voice_t *v, const form_t *f, u32 len) {
     v->snd = *f;
     v->down = 1;
     v->d_start = v->abs16;
-    v->d_len = rise16(f, v->bars);
+    v->d_len = len;
     start_sweep(v);
 }
 
-/* a riser that ends on the next downbeat; too late for any: the one after */
-static void arm(voice_t *v, const form_t *f) {
-    u32 db = phrase_end(v), now = v->abs16, start = db - rise16(f, v->bars);
+/* a riser from start (or the next 16th, if that is gone) landing at db; 0 when less than 1/8 is left */
+static int schedule(voice_t *v, const form_t *f, u32 start, u32 db) {
+    u32 now = v->abs16;
     if (v->down && (s32)(v->d_start + v->d_len - start) > 0)
         start = v->d_start + v->d_len;                  /* after the downlifter */
-    if ((s32)(start - now) < 0)
+    if ((s32)(start - now) < 0 || (start == now && v->sub > SIX / 2))
         start = now + 1;                                /* late: from the next 16th, shorter */
-    if ((s32)(db - start) < 2) {
-        v->armed_next = 1;
-        v->nxt = *f;
-        return;
-    }
+    if ((s32)(db - start) < 2)
+        return 0;
     u32 len = db - start, gap = rs_gap16[f->gap];
     if (gap >= len)
         gap = len - 1;
@@ -208,45 +213,57 @@ static void arm(voice_t *v, const form_t *f) {
     v->ev_start = start;
     v->ev_db = db;
     v->ev_end = db - gap;
+    return 1;
 }
 
 static void kill(voice_t *v, s32 ms) {
     v->ev = RS_IDLE;
-    v->armed_next = 0;
-    v->down_armed = 0;
     v->down = 0;
     release(v, ms);
 }
 
-static void downbeat(voice_t *v, int vi) {
-    v->phrase++;
-    v->bars = v->want_bars;
-    if (v->ev == RS_RISING || v->ev == RS_GAP) {
-        fire_drop(v, vi, &v->snd);
-        if (v->ev == RS_RISING)
-            release(v, tail_ms(tail_of(vi, &v->snd)));
-        v->ev = RS_IDLE;
-        if (v->snd.mode == MODE_RD)
-            start_down(v, &v->snd);
-    } else if (v->ev == RS_ARMED) {
-        v->ev = RS_IDLE;
-    }
-    if (v->down_armed) {
-        v->down_armed = 0;
-        fire_drop(v, vi, &v->dform);
-        start_down(v, &v->dform);
-    }
-    if (v->armed_next) {
-        v->armed_next = 0;
-        arm(v, &v->nxt);
+/* the riser lands: DROP, its release, R+D's downlifter */
+static void land(voice_t *v, int vi) {
+    fire_drop(v, vi, &v->snd);
+    if (v->ev == RS_RISING)
+        release(v, tail_ms(tail_of(vi, &v->snd)));
+    v->ev = RS_IDLE;
+    if (v->snd.mode == MODE_RD) {
+        start_down(v, &v->snd, rise16(&v->snd, v->run ? v->bars : 64));
+        v->down_mode = 0;
     }
 }
 
-/* the riser's own schedule, on each 16th and at a trig */
-static void advance_events(voice_t *v) {
-    if (v->cur.mode == MODE_LOOP && v->ev == RS_IDLE && !v->armed_next &&
-        v->step == total16(v) - rise16(&v->cur, v->bars))
-        arm(v, &v->cur);
+/* a phrase begins (its downbeat): BARS as turned, DOWN's downlifter */
+static void phrase_begins(voice_t *v, int vi, int first) {
+    v->bars = v->want_bars;
+    v->armed_for = 0;
+    if (v->cur.mode == MODE_DOWN && !v->down) {
+        if (!first)
+            fire_drop(v, vi, &v->cur);
+        start_down(v, &v->cur, rise16(&v->cur, v->bars));
+        v->down_mode = 1;
+    }
+}
+
+/* each 16th and after a trig or an action: the riser's states, this phrase's riser */
+static void advance_events(voice_t *v, int vi) {
+    if (v->ev != RS_IDLE && (s32)(v->abs16 - v->ev_db) >= 0) {
+        if (v->ev == RS_ARMED)
+            v->ev = RS_IDLE;
+        else
+            land(v, vi);
+    }
+    if (v->run && !v->aud && v->ev == RS_IDLE && v->armed_for != v->phrase &&
+        v->step + rise16(&v->cur, v->bars) >= total16(v)) {
+        v->armed_for = v->phrase;
+        if (v->cur.mode == MODE_RISE || v->cur.mode == MODE_RD) {
+            if (v->skip)
+                v->skip = 0;
+            else
+                schedule(v, &v->cur, phrase_end(v) - rise16(&v->cur, v->bars), phrase_end(v));
+        }
+    }
     if (v->ev == RS_ARMED && (s32)(v->abs16 - v->ev_start) >= 0) {
         v->ev = RS_RISING;
         v->down = 0;
@@ -262,87 +279,162 @@ static void advance_events(voice_t *v) {
     }
 }
 
-static void on16(voice_t *v, int vi) {
+/* one 16th later */
+static void tick16(voice_t *v, int vi) {
     v->abs16++;
-    v->step++;
-    if (v->step >= total16(v)) {
-        v->step = 0;
-        downbeat(v, vi);
+    if (v->run) {
+        v->step++;
+        if (v->step >= total16(v)) {
+            v->step = 0;
+            v->phrase++;
+            phrase_begins(v, vi, 0);
+        }
+        if (v->rset && v->step % 16 == 0) {             /* RSET: phrase 1 on this bar line */
+            v->rset = 0;
+            if (v->step) {
+                kill(v, 1);
+                v->step = 0;
+                phrase_begins(v, vi, 1);
+            }
+            v->phrase = 1;
+        }
     }
-    advance_events(v);
+    advance_events(v, vi);
 }
 
-/* a new counter, phrase 1 */
-static void begin(voice_t *v, const form_t *f, u32 step) {
+static void begin(voice_t *v, int vi) {
     v->run = 1;
     v->phrase = 1;
-    v->bars = v->want_bars = f->bars;
+    v->step = 0;
     v->sub = 0;
-    v->step = step;
+    v->skip = v->rset = 0;
+    v->want_bars = v->cur.bars;
+    phrase_begins(v, vi, 1);
+}
+
+/* an audition: a riser (DOWN: a downlifter) of RISE bars from now, outside the counter */
+static void audition(voice_t *v, int vi, const form_t *f) {
+    if (v->run && (v->ev != RS_IDLE || v->down))
+        return;
+    kill(v, 1);
+    v->aud = 1;
+    u32 len = (u32)f->rise * 16;
+    if (f->mode == MODE_DOWN) {
+        fire_drop(v, vi, f);
+        start_down(v, f, len);
+    } else {
+        form_t g = *f;
+        if (g.mode == MODE_OFF)
+            g.mode = MODE_RISE;
+        schedule(v, &g, v->abs16, v->abs16 + len);
+    }
+    advance_events(v, vi);
 }
 
 static void on_trig(voice_t *v, int vi) {
-    form_t f;
-    read_form(vi, &f, notes[vi]);
-    v->cur = f;
-    if (!SEQ_RUNNING) {                                 /* sequencer stopped: one riser to hear, then stop */
-        kill(v, 2);
-        v->preview = 1;
-        if (f.mode == MODE_DOWN) {
-            begin(v, &f, 0);
-            fire_drop(v, vi, &f);
-            start_down(v, &f);
-        } else {
-            begin(v, &f, (u32)f.bars * 16 - rise16(&f, f.bars));
-            arm(v, &f);
-            advance_events(v);
-        }
+    read_form(vi, &v->cur, notes[vi]);
+    if (!SEQ_RUNNING) {                                 /* sequencer stopped: only to hear it */
+        audition(v, vi, &v->cur);
         return;
     }
-    if (f.trig == TRIG_RESTART) {
-        u32 total = total16(v);
-        if (v->run && !v->preview && v->step + 1 >= total) {           /* our downbeat, a moment early */
-            v->abs16 += total - v->step;
-            v->step = 0;
-            downbeat(v, vi);
-        } else if (!(v->run && !v->preview && v->step == 0)) {       /* not just after it: a new phrase 1 */
-            kill(v, 1);
-            v->phrase = 1;
-            v->step = 0;
-        }
-        v->run = 1;
-        v->preview = 0;
-        v->sub = 0;
-        v->bars = v->want_bars = f.bars;
-        advance_events(v);
-        return;
-    }
-    /* ARM */
+    v->sub = 0;                                         /* the trig is on the 16th grid */
     if (!v->run) {
-        v->preview = 0;
-        if (f.mode == MODE_DOWN) {
-            begin(v, &f, 0);
-            fire_drop(v, vi, &f);
-            start_down(v, &f);
-        } else {
-            begin(v, &f, (u32)f.bars * 16 - rise16(&f, f.bars));
-            arm(v, &f);
-            advance_events(v);
+        begin(v, vi);
+    } else if (v->cur.sync == SYNC_PHRS) {
+        if (v->step + 1 >= total16(v)) {                /* our downbeat, a moment early */
+            while (v->step)
+                tick16(v, vi);
+        } else if (v->step) {                           /* phrase 1 from now */
+            kill(v, 1);
+            v->step = 0;
+            v->want_bars = v->cur.bars;
+            phrase_begins(v, vi, 1);
         }
+        v->phrase = 1;
+    } else {                                            /* SYNC BAR: the nearest bar line */
+        u32 b16 = v->step % 16;
+        if (b16 >= 8) {
+            for (u32 k = b16; k < 16; k++)
+                tick16(v, vi);
+        } else {
+            v->abs16 -= b16;
+            v->step -= b16;
+        }
+    }
+    if (v->step == 0) {                                 /* on the downbeat: DOWN as this trig says */
+        if (v->cur.mode == MODE_DOWN && !v->down) {
+            start_down(v, &v->cur, rise16(&v->cur, v->bars));
+            v->down_mode = 1;
+        } else if (v->cur.mode != MODE_DOWN && v->down && v->down_mode) {
+            v->down = 0;
+            release(v, 2);
+        }
+    }
+    advance_events(v, vi);
+}
+
+/* the knobs A-D of the main CPU (riser.h, RS_ACT_OFF) */
+static void actions(voice_t *v, int vi) {
+    volatile const uint8_t *a = ACT(vi);
+    uint8_t b0 = a[0], b1 = a[1], b2 = a[2];
+    if (!v->seen_ok) {                                  /* the first block: what is there is old */
+        v->seen[0] = b0;
+        v->seen[1] = b1;
+        v->seen[2] = b2;
+        v->seen_ok = 1;
         return;
     }
-    if (f.mode == MODE_DOWN) {
-        if (!v->down_armed) {
-            v->down_armed = 1;
-            v->dform = f;
+    uint8_t d0 = b0 ^ v->seen[0], d1 = b1 ^ v->seen[1];
+    int8_t nudge = (int8_t)(b2 - v->seen[2]);
+    if (!(d0 | d1 | nudge))
+        return;
+    v->seen[0] = b0;
+    v->seen[1] = b1;
+    v->seen[2] = b2;
+    if (d0 & 0xF0 && v->run) {                          /* SKIP: on or off; a riser waiting is gone */
+        v->skip ^= 1;
+        if (v->skip && v->ev == RS_ARMED && !v->aud) {
+            v->ev = RS_IDLE;
+            v->skip = 0;
         }
-    } else if (v->ev == RS_GAP) {
-        v->armed_next = 1;
-        v->nxt = f;
-    } else if (v->ev == RS_IDLE && !v->armed_next) {
-        arm(v, &f);
-        advance_events(v);
     }
+    if (d0 & 0x0F) {                                    /* NOW */
+        if (!v->run) {
+            audition(v, vi, &v->cur);
+        } else if (v->ev == RS_IDLE && !v->aud && v->cur.mode != MODE_DOWN) {
+            form_t f = v->cur;
+            if (f.mode == MODE_OFF)
+                f.mode = MODE_RISE;
+            if (schedule(v, &f, v->abs16 + 1, phrase_end(v)))
+                v->armed_for = v->phrase;
+        }
+    }
+    if (d1 & 0xF0 && v->run)                            /* RSET */
+        v->rset = 1;
+    if (d1 & 0x0F)                                      /* AUD */
+        audition(v, vi, &v->cur);
+    if (nudge && v->run) {                              /* NUDGE: the phrase's bars, the riser with them */
+        s32 total = (s32)total16(v), step = (s32)v->step + 16 * nudge, ph = (s32)v->phrase;
+        while (step >= total) {
+            step -= total;
+            ph++;
+        }
+        while (step < 0) {
+            step += total;
+            ph--;
+        }
+        u32 shift = (u32)((s32)v->step - step);         /* the phrase's end moves by this */
+        v->step = (u32)step;
+        v->phrase = (u32)(ph < 1 ? 1 : ph);
+        if (v->ev != RS_IDLE && !v->aud) {
+            v->ev_start += shift;
+            v->ev_end += shift;
+            v->ev_db += shift;
+        }
+        if (v->ev == RS_IDLE)
+            v->armed_for = (s32)v->step + (s32)rise16(&v->cur, v->bars) >= total ? v->phrase : 0;
+    }
+    advance_events(v, vi);
 }
 
 /* ---- sound */
@@ -449,7 +541,7 @@ static void sweep_block(voice_t *v, int vi, u32 t) {
         rel1 = (rel0 * v->rel_k) >> 15;
     v->lev = lev1;
     v->rel = rel1;
-    u32 seed = v->seed, ph = v->ph, ss = v->sub, s16 = v->step;
+    u32 seed = v->seed, ph = v->ph, ss = v->sub, s16 = v->run ? v->step : v->abs16;
     s32 lo = v->lo, bp = v->bp, gg = v->gg;
     for (int k = 0; k < BLOCK; k++) {
         seed = seed * 1664525u + 1013904223u;
@@ -528,19 +620,18 @@ static void drop_block(voice_t *v) {
 
 static void publish(const voice_t *v, int vi) {
     volatile uint8_t *o = POS(vi);
-    u32 bar = v->step / 16, start = 0xFF;
-    if (v->ev != RS_IDLE) {
+    u32 bar = v->step / 16, start = RS_NO_START;
+    if (v->run && !v->aud && v->ev != RS_IDLE) {
         u32 first = v->abs16 - v->step;
-        if ((s32)(v->ev_start - first) >= 0)
+        if ((s32)(v->ev_start - first) >= 0 && v->ev_start - first < total16(v))
             start = (v->ev_start - first) / 16;
     }
     int state = v->ev == RS_ARMED ? RS_ARMED : v->ev == RS_RISING ? RS_RISING : v->ev == RS_GAP ? RS_GAP
               : v->down ? RS_DOWN : (v->sw_on || v->drop_env) ? RS_TAIL : RS_IDLE;
-    int armed = v->ev == RS_ARMED || v->armed_next || v->down_armed;
-    o[0] = (uint8_t)((v->run ? 0x80 : 0) | (armed ? 0x40 : 0) | (bar & 63));
-    o[1] = (uint8_t)((v->step & 15) | state << 4 | (v->preview ? 0x80 : 0));
+    o[0] = (uint8_t)((v->run ? 0x80 : 0) | (v->ev == RS_ARMED ? 0x40 : 0) | (bar & 63));
+    o[1] = (uint8_t)((v->step & 15) | state << 4 | (v->aud ? 0x80 : 0));
     o[2] = (uint8_t)v->phrase;
-    o[3] = (uint8_t)start;
+    o[3] = (uint8_t)(start | (v->skip ? 0x40 : 0) | (v->rset ? 0x80 : 0));
     o[4] = v->bars;
 }
 
@@ -560,10 +651,12 @@ void rs_render(int32_t *out, uint8_t *st) {
     u32 t = tempo();
     if (!v->seed)
         v->seed = 0x2545F491u + (u32)vi * 0x9E3779B9u;
-    if (v->run && !v->preview && !SEQ_RUNNING) {        /* stop */
+    if (v->run && !SEQ_RUNNING) {                       /* stop */
         v->run = 0;
-        kill(v, 10);
+        if (!v->aud)
+            kill(v, 3);
     }
+    actions(v, vi);
     if (trigs[vi]) {
         trigs[vi] = 0;
         on_trig(v, vi);
@@ -583,15 +676,12 @@ void rs_render(int32_t *out, uint8_t *st) {
         for (int k = 0; k < BLOCK; k++)
             out[k] = 0;
     }
-    if (v->run) {
-        v->sub += BLOCK * t;
-        if (v->sub >= SIX) {
-            v->sub -= SIX;
-            on16(v, vi);
-        }
-        if (v->preview && v->ev == RS_IDLE && !v->down && !v->armed_next && !v->down_armed && !v->sw_on &&
-            !v->drop_env)
-            v->run = v->preview = 0;
+    v->sub += BLOCK * t;
+    if (v->sub >= SIX) {
+        v->sub -= SIX;
+        tick16(v, vi);
     }
+    if (v->aud && v->ev == RS_IDLE && !v->down && !v->sw_on && !v->drop_env)
+        v->aud = 0;
     publish(v, vi);
 }
