@@ -49,6 +49,8 @@ class EftError(RuntimeError):
 def to_wsl_path(p: Path | str) -> str:
     """C:\\Users\\x\\f.syx -> /mnt/c/Users/x/f.syx (montaggio di default di WSL)."""
     p = Path(p).resolve()
+    if os.name != "nt":        # gia' su Linux (es. studio-server): il percorso e' gia' quello giusto
+        return p.as_posix()
     drive = p.drive
     if len(drive) != 2 or drive[1] != ":":
         raise EftError(f"percorso non convertibile per WSL: {p}")
